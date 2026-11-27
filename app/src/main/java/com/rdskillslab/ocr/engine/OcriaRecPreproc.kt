@@ -3,7 +3,6 @@ package com.rdskillslab.ocr.engine
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.rint
 
 data class OcriaRead(
     val text: String,
@@ -51,7 +50,7 @@ object OcriaRecPreproc {
     /** Grayscale line image at height 32, width scaled preserving aspect ratio. */
     fun prepLine(crop: RgbImage, minW: Int = MIN_STRIDE * 2, maxW: Int = MAX_W): RgbImage {
         val g = crop.toGray()
-        val nw = rint(g.w.toDouble() * REC_H.toDouble() / max(1, g.h).toDouble())
+        val nw = Math.rint(g.w.toDouble() * REC_H.toDouble() / max(1, g.h).toDouble())
             .toInt()
             .coerceIn(minW, maxW)
         return if (g.h > REC_H) {

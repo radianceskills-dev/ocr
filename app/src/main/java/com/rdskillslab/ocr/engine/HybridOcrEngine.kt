@@ -14,7 +14,6 @@ import java.io.File
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.rint
 import kotlin.math.roundToInt
 
 /**
@@ -195,7 +194,7 @@ class HybridOcrEngine(
         // simple reading order: row band of 8 px, then left edge (Phase 1; TableNet in Phase 2)
         val ordered = mapped.sortedWith(
             compareBy<Triple<OcriaEngine.Line, Quad, FloatArray>> {
-                rint(it.third[1].toDouble() / 8.0)
+                Math.rint(it.third[1].toDouble() / 8.0)
             }.thenBy { it.third[0] },
         )
         val ocrLines = ordered.map { (line, _, e) ->

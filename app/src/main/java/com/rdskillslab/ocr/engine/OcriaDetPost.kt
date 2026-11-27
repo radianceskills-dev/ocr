@@ -4,7 +4,6 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.rint
 
 /** Four corner points [TL, TR, BR, BL], each floatArrayOf(x, y). */
 typealias Quad = Array<FloatArray>
@@ -51,8 +50,8 @@ object OcriaDetPost {
         val bigH = rgb.h.toDouble()
         val bigW = rgb.w.toDouble()
         val s = min(longSide.toDouble() / max(bigH, bigW), 1.0)
-        val h = max(32, rint(bigH * s / 32.0).toInt() * 32)
-        val w = max(32, rint(bigW * s / 32.0).toInt() * 32)
+        val h = max(32, Math.rint(bigH * s / 32.0).toInt() * 32)
+        val w = max(32, Math.rint(bigW * s / 32.0).toInt() * 32)
         val sx = w.toDouble() / bigW
         val sy = h.toDouble() / bigH
         val small = OcriaImageOps.resizeArea(rgb, w, h)
@@ -352,7 +351,7 @@ object OcriaDetPost {
 
     fun sortReading(boxes: List<Quad>): List<Quad> =
         boxes.sortedWith(
-            compareBy<Quad> { rint(minY(it).toDouble() / 8.0) }.thenBy { minX(it) },
+            compareBy<Quad> { Math.rint(minY(it).toDouble() / 8.0) }.thenBy { minX(it) },
         )
 
     fun quadH(q: Quad): Float =

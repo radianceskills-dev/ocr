@@ -91,7 +91,19 @@ fun PageOverlayInspector(
                 TimingBadge("Order", page.timingsMs["order_ms"] ?: 0L)
                 TimingBadge("Rot", page.rotationDeg.toLong(), suffix = "°")
                 TimingBadge("Skew", 0L, textOverride = String.format(Locale.US, "%.1f°", page.skewDeg))
+                if ((page.timingsMs["layout_ms"] ?: 0L) > 0L) {
+                    TimingBadge("Layout", page.timingsMs["layout_ms"] ?: 0L)
+                }
             }
+        }
+
+        if (page.layoutInfo.isNotEmpty()) {
+            Text(
+                page.layoutInfo,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         if (rotatedBmp != null && page.pageWidth > 0 && page.pageHeight > 0) {

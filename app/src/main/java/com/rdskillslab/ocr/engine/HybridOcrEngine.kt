@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  * - INDRA_FULL: the unchanged legacy Indra pipeline.
  */
 class HybridOcrEngine(
-    ocriaDir: File? = null,
+    private val ocriaDir: File? = null,
     indraDir: File? = null,
     val mode: EngineMode = EngineMode.HYBRID,
     threads: Int = 4,
@@ -53,7 +53,8 @@ class HybridOcrEngine(
     private val orientOpts: OrtSession.SessionOptions?
     private val orientSess: OrtSession?
     private val keepFurnitureFlag: Boolean = keepFurniture
-    private val tableNet: TableNet? =
+    private val enableLayoutFlag: Boolean = enableLayout
+    private val tableNetInit: kotlin.Result<TableNet?> = runCatching {
         if (mode != EngineMode.INDRA_FULL && enableLayout && ocriaDir != null &&
             File(ocriaDir, "tablenet.onnx").let { it.isFile && it.length() > 0L }
         ) {
@@ -61,6 +62,8 @@ class HybridOcrEngine(
         } else {
             null
         }
+    }
+    private val tableNet: TableNet? = tableNetInit.getOrNull()
 
     init {
         val orientFile = indraDir?.let { File(it, "orient.onnx") }
@@ -216,20 +219,33 @@ class HybridOcrEngine(
 
         var markdown = text
         var blocks: List<OcrBlock> = emptyList()
+        var layoutInfo = ""
         val net = tableNet
         if (net != null && reads.lines.isNotEmpty()) {
             onStage?.invoke("Analyzing layout & tables…")
             val tLayout0 = System.nanoTime()
-            val layout = runCatching {
+            val layoutRes = runCatching {
                 TableLayout.analyze(reads.lines, workGray, dpi, net, keepFurnitureFlag)
-            }.getOrNull()
-            timings["layout_ms"] = (System.nanoTime() - tLayout0) / 1_000_000L
-            if (layout != null) {
-                markdown = layout.markdown
-                blocks = layout.blocks.map { blk ->
-                    blk.copy(bbox = mapRectBack(blk.bbox, skew, q, workGray.width, workGray.height, wf, hf))
-                }
             }
+            timings["layout_ms"] = (System.nanoTime() - tLayout0) / 1_000_000L
+            layoutInfo = layoutRes.fold(
+                onSuccess = { layout ->
+                    if (layout.markdown.isNotEmpty()) {
+                        markdown = layout.markdown
+                        blocks = layout.blocks.map { blk ->
+                            blk.copy(bbox = mapRectBack(blk.bbox, skew, q, workGray.width, workGray.height, wf, hf))
+                        }
+                    }
+                    layout.stats
+                },
+                onFailure = { e -> "layout error: ${e.javaClass.simpleName}: ${e.message}" },
+            )
+        } else if (mode != EngineMode.INDRA_FULL) {
+            layoutInfo = if (net == null) {
+                val err = tableNetInit.exceptionOrNull()
+                if (err != null) "layout load error: ${err.javaClass.simpleName}: ${err.message}"
+                else "layout off (enableLayout=$enableLayoutFlag, tablenet.onnx ${if (ocriaDir != null && File(ocriaDir, "tablenet.onnx").isFile) "present" else "missing"})"
+            } else "layout: no lines"
         }
         timings["total_ms"] = timings.values.sum()
 
@@ -246,6 +262,7 @@ class HybridOcrEngine(
             pageWidth = rawGray.width,
             pageHeight = rawGray.height,
             engineLabel = if (mode == EngineMode.HYBRID) "Hybrid · OCRia-nano" else "OCRia-nano",
+            layoutInfo = layoutInfo,
         )
     }
 

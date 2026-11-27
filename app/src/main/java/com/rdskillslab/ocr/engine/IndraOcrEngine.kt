@@ -51,6 +51,7 @@ data class OcrPageResult(
     val pageWidth: Int = 0,
     val pageHeight: Int = 0,
     val engineLabel: String = "Indra",
+    val layoutInfo: String = "",
 )
 
 private data class RecToken(

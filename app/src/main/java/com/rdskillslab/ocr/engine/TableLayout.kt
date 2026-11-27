@@ -23,6 +23,7 @@ object TableLayout {
         val markdown: String,
         val blocks: List<OcrBlock>,
         val tableCount: Int,
+        val stats: String = "",
     )
 
     private data class Region(
@@ -38,10 +39,10 @@ object TableLayout {
         dpi: Float,
         net: TableNet,
         keepFurniture: Boolean,
-    ): Result? {
+    ): Result {
         val n = lines.size
-        if (n < 2 || n > MAX_UNITS) return null
-        if (lines.sumOf { it.text.length } < 20) return null
+        if (n < 2 || n > MAX_UNITS) return Result("", emptyList(), 0, "skipped: n=$n")
+        if (lines.sumOf { it.text.length } < 20) return Result("", emptyList(), 0, "skipped: <20 chars")
 
         val scale = dpi / 72f // pixels per point
         val toPt = 72f / dpi
@@ -84,24 +85,40 @@ object TableLayout {
         val opt = DecodeOptions()
         val tables = ArrayList<Triple<Grid, DoubleArray, Set<Int>>>()
         val tableUnits = HashSet<Int>()
-        for (g0 in TableDecode.decodeTables(units, logits, opt)) {
+        val rawGroups = TableDecode.decodeTables(units, logits, opt)
+        var rejCols = 0; var rejToc = 0; var rejChart = 0; var rejProse = 0; var gridErr = 0
+        var maxNode0 = Float.NEGATIVE_INFINITY
+        for (i in 0 until n) maxNode0 = max(maxNode0, logits.node(i, 0))
+        for (g0 in rawGroups) {
             if (g0.size < 2) continue
-            var grid = TableDecode.decodeGrid(units, g0, logits, opt)
-            var ruled = false
-            if (rules != null) {
-                val lat = TableDecode.lattice(grid, rules.h, rules.v, units, words, g0)
-                if (lat != null) {
-                    grid = lat
-                    ruled = true
-                } else {
-                    TableDecode.mergeUnruledRows(grid, rules.h)
+            val decoded = runCatching {
+                var grid = TableDecode.decodeGrid(units, g0, logits, opt)
+                var ruled = false
+                if (rules != null) {
+                    val lat = runCatching { TableDecode.lattice(grid, rules.h, rules.v, units, words, g0) }.getOrNull()
+                    if (lat != null) {
+                        grid = lat
+                        ruled = true
+                    } else {
+                        runCatching { TableDecode.mergeUnruledRows(grid, rules.h) }
+                    }
                 }
-            }
-            if (grid.nCols < 2 || (!ruled && TableDecode.isToc(grid)) || TableDecode.isChart(grid) || TableDecode.isProse(grid)) continue
+                Pair(grid, ruled)
+            }.getOrNull()
+            if (decoded == null) { gridErr++; continue }
+            val (grid, ruled) = decoded
+            if (grid.nCols < 2) { rejCols++; continue }
+            if (!ruled && TableDecode.isToc(grid)) { rejToc++; continue }
+            if (TableDecode.isChart(grid)) { rejChart++; continue }
+            if (TableDecode.isProse(grid)) { rejProse++; continue }
             val bbox = TableDecode.bboxOf(units, g0)
             tables.add(Triple(grid, bbox, g0.toHashSet()))
             tableUnits.addAll(g0)
         }
+        val stats = "layout: $n units · node0 max ${"%.2f".format(maxNode0)} · ${rawGroups.size} groups → ${tables.size} tables" +
+            (if (rejCols + rejToc + rejChart + rejProse + gridErr > 0)
+                " (rej: $rejCols cols, $rejToc toc, $rejChart chart, $rejProse prose, $gridErr err)" else "") +
+            " · rules ${rules?.h?.size ?: 0}h/${rules?.v?.size ?: 0}v"
 
         // ---- layout blocks (same_block head, pair channel 4)
         val regions = ArrayList<Region>()
@@ -135,7 +152,6 @@ object TableLayout {
                 }
             }
         }
-        if (regions.isEmpty()) return null
         val order = TableDecode.readingOrder(regions.map { it.bbox })
         val md = StringBuilder()
         for (k in order) {
@@ -144,8 +160,7 @@ object TableLayout {
             if (md.isNotEmpty()) md.append("\n\n")
             md.append(piece)
         }
-        if (md.isEmpty()) return null
-        return Result(md.toString(), ocrBlocks, tables.size)
+        return Result(md.toString(), ocrBlocks, tables.size, "$stats · ${ocrBlocks.size} blocks")
     }
 
     private fun renderRegion(r: Region, keepFurniture: Boolean): String? {

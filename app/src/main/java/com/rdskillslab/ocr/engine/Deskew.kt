@@ -1,9 +1,9 @@
 package com.rdskillslab.ocr.engine
 
-typealias Quad = Array<FloatArray>
-
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+typealias Quad = Array<FloatArray>
 
 /**
  * Pure-Kotlin page skew estimation (row-sharpness search) shared by Indra and Hybrid modes.

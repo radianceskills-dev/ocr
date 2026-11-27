@@ -51,10 +51,6 @@ data class MainUiState(
     val ocriaLayoutBytes: Long = 0L,
 
     val downloadedBytes: Long = 0L,
-    val wantMultilingual: Boolean = false,
-    val wantMath: Boolean = true,
-    val wantOrient: Boolean = true,
-    val wantOcriaLayout: Boolean = false,
     val downloadState: ModelDownloadState = ModelDownloadState(),
 
     // Engine & layout preferences
@@ -108,8 +104,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             indraFallback = prefs.getBoolean(KEY_INDRA_FALLBACK, false),
             pdfDpi = prefs.getInt(KEY_PDF_DPI, 200),
             threads = prefs.getInt(KEY_THREADS, 4),
-            wantOrient = prefs.getBoolean(KEY_WANT_ORIENT, true),
-            wantOcriaLayout = prefs.getBoolean(KEY_WANT_OCRIA_LAYOUT, false),
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -179,24 +173,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(engineMode = mode, results = emptyList()) }
     }
 
-    fun setWantMultilingual(want: Boolean) {
-        _uiState.update { it.copy(wantMultilingual = want) }
-    }
-
-    fun setWantMath(want: Boolean) {
-        _uiState.update { it.copy(wantMath = want) }
-    }
-
-    fun setWantOrient(want: Boolean) {
-        prefs.edit().putBoolean(KEY_WANT_ORIENT, want).apply()
-        _uiState.update { it.copy(wantOrient = want) }
-    }
-
-    fun setWantOcriaLayout(want: Boolean) {
-        prefs.edit().putBoolean(KEY_WANT_OCRIA_LAYOUT, want).apply()
-        _uiState.update { it.copy(wantOcriaLayout = want) }
-    }
-
     fun setAutoOrient(value: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_ORIENT, value).apply()
         _uiState.update { it.copy(autoOrient = value) }
@@ -225,98 +201,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setThreads(threads: Int) {
         prefs.edit().putInt(KEY_THREADS, threads).apply()
         _uiState.update { it.copy(threads = threads) }
-    }
-
-    fun downloadSelectedModels() {
-        val state = _uiState.value
-        val indraTiers = linkedSetOf<ModelTier>()
-        val ocriaTiers = linkedSetOf<OcriaTier>()
-        when (state.engineMode) {
-            EngineMode.HYBRID -> {
-                ocriaTiers.add(OcriaTier.OCRIA_CORE)
-                if (state.wantOrient) indraTiers.add(ModelTier.ORIENT)
-                if (state.wantMath) indraTiers.add(ModelTier.MATH)
-                if (state.wantOcriaLayout) ocriaTiers.add(OcriaTier.OCRIA_LAYOUT)
-            }
-            EngineMode.OCRIA_ONLY -> {
-                ocriaTiers.add(OcriaTier.OCRIA_CORE)
-                if (state.wantOcriaLayout) ocriaTiers.add(OcriaTier.OCRIA_LAYOUT)
-            }
-            EngineMode.INDRA_FULL -> {
-                indraTiers.add(ModelTier.CORE)
-                if (state.wantMultilingual) indraTiers.add(ModelTier.MULTILINGUAL)
-                if (state.wantMath) indraTiers.add(ModelTier.MATH)
-            }
-        }
-        launchDownload(indraTiers, ocriaTiers, forceSync = false, doneMessage = "Models installed and ready")
-    }
-
-    fun downloadTier(tier: ModelTier) {
-        launchDownload(setOf(tier), emptySet(), forceSync = false, doneMessage = "${tier.label} installed")
-    }
-
-    fun downloadOcriaTier(tier: OcriaTier) {
-        launchDownload(emptySet(), setOf(tier), forceSync = false, doneMessage = "${tier.label} installed")
-    }
-
-    fun syncAllInstalled() {
-        val indraTiers = ModelTier.entries.filter { modelStore.isTierReady(it) }.toSet()
-        val ocriaTiers = OcriaTier.entries.filter { ocriaStore.isTierReady(it) }.toSet()
-        launchDownload(indraTiers, ocriaTiers, forceSync = true, doneMessage = "Models verified and synced")
-    }
-
-    private fun launchDownload(
-        indraTiers: Set<ModelTier>,
-        ocriaTiers: Set<OcriaTier>,
-        forceSync: Boolean,
-        doneMessage: String,
-    ) {
-        downloadJob?.cancel()
-        downloadJob = viewModelScope.launch {
-            try {
-                closeEngine()
-                if (ocriaTiers.isNotEmpty()) {
-                    ocriaStore.downloadTiers(ocriaTiers, forceSync = forceSync).getOrThrow()
-                }
-                if (indraTiers.isNotEmpty()) {
-                    modelStore.downloadTiers(indraTiers, forceSync = forceSync)
-                }
-                refreshModelStatus()
-                _uiState.update { it.copy(statusMessage = doneMessage) }
-            } catch (_: CancellationException) {
-                refreshModelStatus()
-                _uiState.update { it.copy(statusMessage = "Download cancelled") }
-            } catch (e: Exception) {
-                refreshModelStatus()
-                _uiState.update { it.copy(error = e.message ?: "Model download failed") }
-            }
-        }
-    }
-
-    fun cancelDownload() {
-        downloadJob?.cancel()
-    }
-
-    fun deleteTier(tier: ModelTier) {
-        if (tier == ModelTier.CORE) return
-        closeEngine()
-        modelStore.deleteTier(tier)
-        refreshModelStatus()
-        _uiState.update { it.copy(statusMessage = "Removed ${tier.label}") }
-    }
-
-    fun deleteOcriaTier(tier: OcriaTier) {
-        closeEngine()
-        ocriaStore.deleteTier(tier)
-        refreshModelStatus()
-        _uiState.update { it.copy(statusMessage = "Removed ${tier.label}") }
-    }
-
-    fun clearModels() {
-        closeEngine()
-        modelStore.clearAll()
-        ocriaStore.clearAll()
-        refreshModelStatus()
     }
 
     fun onFileSelected(uri: Uri) {
@@ -693,7 +577,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_INDRA_FALLBACK = "indra_fallback"
         private const val KEY_PDF_DPI = "pdf_dpi"
         private const val KEY_THREADS = "threads"
-        private const val KEY_WANT_ORIENT = "want_orient"
-        private const val KEY_WANT_OCRIA_LAYOUT = "want_ocria_layout"
     }
 }

@@ -319,17 +319,7 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
                         ModelSetupScreen(
                             engineMode = state.engineMode,
                             onEngineModeChange = vm::setEngineMode,
-                            wantMultilingual = state.wantMultilingual,
-                            wantMath = state.wantMath,
-                            wantOrient = state.wantOrient,
-                            wantOcriaLayout = state.wantOcriaLayout,
                             downloadState = state.downloadState,
-                            onWantMultilingual = vm::setWantMultilingual,
-                            onWantMath = vm::setWantMath,
-                            onWantOrient = vm::setWantOrient,
-                            onWantOcriaLayout = vm::setWantOcriaLayout,
-                            onDownload = vm::downloadSelectedModels,
-                            onCancelDownload = vm::cancelDownload,
                         )
                     }
                 } else if (state.selectedUri == null) {
@@ -500,13 +490,6 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
             isOcrRunning = state.isRunning,
             onDismiss = { showSettings = false },
             onEngineModeChange = vm::setEngineMode,
-            onDownloadTier = vm::downloadTier,
-            onDeleteTier = vm::deleteTier,
-            onDownloadOcriaTier = vm::downloadOcriaTier,
-            onDeleteOcriaTier = vm::deleteOcriaTier,
-            onSyncAllInstalled = vm::syncAllInstalled,
-            onClearAllModels = vm::clearModels,
-            onCancelDownload = vm::cancelDownload,
             onAutoOrientChange = vm::setAutoOrient,
             onKeepFurnitureChange = vm::setKeepFurniture,
             onEnableMathChange = vm::setEnableMath,

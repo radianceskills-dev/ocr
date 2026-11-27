@@ -88,13 +88,6 @@ fun SettingsSheet(
     isOcrRunning: Boolean,
     onDismiss: () -> Unit,
     onEngineModeChange: (EngineMode) -> Unit,
-    onDownloadTier: (ModelTier) -> Unit,
-    onDeleteTier: (ModelTier) -> Unit,
-    onDownloadOcriaTier: (OcriaTier) -> Unit,
-    onDeleteOcriaTier: (OcriaTier) -> Unit,
-    onSyncAllInstalled: () -> Unit,
-    onClearAllModels: () -> Unit,
-    onCancelDownload: () -> Unit,
     onAutoOrientChange: (Boolean) -> Unit,
     onKeepFurnitureChange: (Boolean) -> Unit,
     onEnableMathChange: (Boolean) -> Unit,
@@ -103,7 +96,6 @@ fun SettingsSheet(
     onThreadsChange: (Int) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var confirmClearAll by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -165,144 +157,33 @@ fun SettingsSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Models & Sync section
+            // Models — bundled with the app (read-only)
             Text(
                 text = "NEURAL MODEL PACKS",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { heading() },
             )
-
-            AnimatedVisibility(visible = downloadState.isDownloading) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = "Syncing ${downloadState.currentFile} (${downloadState.fileIndex}/${downloadState.totalFiles})",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Text(
-                                text = formatBytesCompact(downloadState.bytesRead),
-                                style = IndraTabularStyle,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        if (downloadState.totalBytes > 0) {
-                            LinearProgressIndicator(
-                                progress = { (downloadState.bytesRead.toFloat() / downloadState.totalBytes).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                        TextButton(
-                            onClick = onCancelDownload,
-                            modifier = Modifier.align(Alignment.End),
-                        ) {
-                            Text("Cancel download")
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModelPackRow(
-                    title = OcriaTier.OCRIA_CORE.label,
-                    approxSizeMb = OcriaTier.OCRIA_CORE.approxSizeMb,
-                    installed = ocriaCoreReady,
-                    actualBytes = ocriaCoreBytes,
-                    canDelete = engineMode == EngineMode.INDRA_FULL,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    onDownload = { onDownloadOcriaTier(OcriaTier.OCRIA_CORE) },
-                    onDelete = { onDeleteOcriaTier(OcriaTier.OCRIA_CORE) },
-                )
-                ModelPackRow(
-                    title = OcriaTier.OCRIA_LAYOUT.label,
-                    approxSizeMb = OcriaTier.OCRIA_LAYOUT.approxSizeMb,
-                    installed = ocriaLayoutReady,
-                    actualBytes = ocriaLayoutBytes,
-                    canDelete = true,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    onDownload = { onDownloadOcriaTier(OcriaTier.OCRIA_LAYOUT) },
-                    onDelete = { onDeleteOcriaTier(OcriaTier.OCRIA_LAYOUT) },
-                )
-                ModelPackRow(
-                    title = ModelTier.ORIENT.label,
-                    approxSizeMb = ModelTier.ORIENT.approxSizeMb,
-                    installed = orientReady,
-                    actualBytes = orientBytes,
-                    canDelete = true,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    onDownload = { onDownloadTier(ModelTier.ORIENT) },
-                    onDelete = { onDeleteTier(ModelTier.ORIENT) },
-                )
-                ModelPackRow(
-                    title = ModelTier.CORE.label,
-                    approxSizeMb = ModelTier.CORE.approxSizeMb,
-                    installed = coreReady,
-                    actualBytes = coreBytes,
-                    canDelete = engineMode != EngineMode.INDRA_FULL,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    onDownload = { onDownloadTier(ModelTier.CORE) },
-                    onDelete = { onDeleteTier(ModelTier.CORE) },
-                )
-                ModelPackRow(
-                    title = ModelTier.MATH.label,
-                    approxSizeMb = ModelTier.MATH.approxSizeMb,
-                    installed = mathReady,
-                    actualBytes = mathBytes,
-                    canDelete = true,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    onDownload = { onDownloadTier(ModelTier.MATH) },
-                    onDelete = { onDeleteTier(ModelTier.MATH) },
-                )
-                ModelPackRow(
-                    title = ModelTier.MULTILINGUAL.label,
-                    approxSizeMb = ModelTier.MULTILINGUAL.approxSizeMb,
-                    installed = multilingualReady,
-                    actualBytes = multilingualBytes,
-                    canDelete = true,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    onDownload = { onDownloadTier(ModelTier.MULTILINGUAL) },
-                    onDelete = { onDeleteTier(ModelTier.MULTILINGUAL) },
-                )
-            }
-
-            Row(
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilledTonalButton(
-                    onClick = onSyncAllInstalled,
-                    enabled = !downloadState.isDownloading && !isOcrRunning,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.weight(1f),
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Sync Models")
-                }
-                if (totalDownloadedBytes > 0L) {
-                    OutlinedButton(
-                        onClick = { confirmClearAll = true },
-                        enabled = !downloadState.isDownloading && !isOcrRunning,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Remove All")
-                    }
+                    Text(
+                        text = "All models are bundled with the app",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "OCRia-nano-1, TableNet layout and the Indra packs (orientation, core, multilingual, math) ship inside the APK and are prepared automatically on first launch. Nothing is downloaded — packs cannot be added, removed or changed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -386,7 +267,7 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-                text = "OCR v1.2.0 • OCRia-nano-1 + Indra + TableNet • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.2.1 • OCRia-nano-1 + Indra + TableNet • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -395,108 +276,6 @@ fun SettingsSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-
-    if (confirmClearAll) {
-        AlertDialog(
-            onDismissRequest = { confirmClearAll = false },
-            title = { Text("Remove all local models?") },
-            text = { Text("This frees ${formatBytesCompact(totalDownloadedBytes)} of storage. You will need to re-download the Core pack before running OCR.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmClearAll = false
-                        onClearAllModels()
-                        onDismiss()
-                    }
-                ) {
-                    Text("Remove")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClearAll = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun ModelPackRow(
-    title: String,
-    approxSizeMb: Float,
-    installed: Boolean,
-    actualBytes: Long,
-    canDelete: Boolean,
-    enabled: Boolean,
-    onDownload: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val ext = IndraTheme.extended
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (installed) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = "Installed",
-                            modifier = Modifier.size(16.dp),
-                            tint = ext.success,
-                        )
-                    }
-                }
-                Text(
-                    text = if (installed && actualBytes > 0L) {
-                        "Installed • ${formatBytesCompact(actualBytes)}"
-                    } else {
-                        String.format(Locale.US, "Not installed • ~%.1f MB", approxSizeMb)
-                    },
-                    style = IndraTabularStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (!installed) {
-                FilledTonalButton(
-                    onClick = onDownload,
-                    enabled = enabled,
-                    shape = MaterialTheme.shapes.small,
-                ) {
-                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Get")
-                }
-            } else if (canDelete) {
-                IconButton(
-                    onClick = onDelete,
-                    enabled = enabled,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Remove $title",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }

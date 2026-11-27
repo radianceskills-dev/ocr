@@ -88,6 +88,12 @@ class IndraOcrEngine(
     private val groups: Map<String, Pair<OrtSession, Vocab>>
     private val scriptGroups: List<String>
     private val mathReader: MathReader?
+    private val orderThumbs: Pair<Int, Int>?
+    private val recHw: OrtSession?
+    private val hwCls: OrtSession?
+    private val hwHeight: Int
+    private val hwWindow: Int
+    private val hwRouteMin: Float
 
     private val vocab: Vocab
     private val longSide: Int
@@ -141,6 +147,15 @@ class IndraOcrEngine(
         groups = grpMap
         script = if (groups.isNotEmpty()) opt("script.onnx") else null
         mathReader = if (enableMath) MathReader.load(env, modelDir, opts) else null
+        orderThumbs = order?.inputInfo?.get("thumbs")?.let { node ->
+            val shape = (node.info as? ai.onnxruntime.TensorInfo)?.shape
+            if (shape != null && shape.size >= 5) (shape[3].toInt() to shape[4].toInt()) else null
+        }
+        recHw = opt("rec_hw.onnx")
+        hwCls = if (recHw != null) opt("hw.onnx") else null
+        hwHeight = meta["rec_hw_height"]?.jsonPrimitive?.intOrNull ?: height
+        hwWindow = meta["rec_hw_window"]?.jsonPrimitive?.intOrNull ?: window
+        hwRouteMin = meta["hw_route_min"]?.jsonPrimitive?.floatOrNull ?: 0.5f
     }
 
     override suspend fun recognizeBitmap(
@@ -335,6 +350,28 @@ class IndraOcrEngine(
         return out to sure
     }
 
+    /** Per base-height line crop, whether hw.onnx calls it handwritten (p >= hwRouteMin). */
+    private fun hwLines(crops: List<LineCrop>, batch: Int = 64): BooleanArray {
+        val out = BooleanArray(crops.size)
+        val cls = hwCls ?: return out
+        val widths = IntArray(crops.size) { crops[it].width }
+        for (idx in RecPreproc.widthBatches(widths, batch)) {
+            val padded = RecPreproc.padBatch(idx.map { crops[it] })
+            OnnxTensor.createTensor(
+                env, FloatBuffer.wrap(padded.data),
+                longArrayOf(padded.batchSize.toLong(), 1, padded.height.toLong(), padded.maxWidth.toLong())
+            ).use { xTensor ->
+                OnnxTensor.createTensor(env, LongBuffer.wrap(padded.widths), longArrayOf(padded.batchSize.toLong())).use { wTensor ->
+                    cls.run(mapOf("x" to xTensor, "widths" to wTensor)).use { res ->
+                        val buf = (res[0] as OnnxTensor).floatBuffer
+                        for (k in idx.indices) out[idx[k]] = buf.get(k) >= hwRouteMin
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private fun recognizeLines(
         gray: GrayImage,
         boxes: List<FloatArray>,
@@ -355,7 +392,7 @@ class IndraOcrEngine(
         }
 
         val out = MutableList(crops.size) { LineRec("", 0.0f, emptyList()) }
-        val recGroups: List<Triple<OrtSession, Vocab, Pair<List<Int>, Boolean>>> = when {
+        val recGroupsBuilt: List<Triple<OrtSession, Vocab, Pair<List<Int>, Boolean>>> = when {
             vertical && "cjk" in groups -> {
                 val (s, v) = groups["cjk"]!!
                 listOf(Triple(s, v, boxes.indices.toList() to true))
@@ -376,6 +413,27 @@ class IndraOcrEngine(
             else -> listOf(Triple(rec, vocab, boxes.indices.toList() to false))
         }
 
+        val recGroups = recGroupsBuilt.toMutableList()
+        val rhw = recHw
+        var hwCropSrc: List<LineCrop> = crops
+        if (rhw != null && hwCls != null && !vertical && crops.isNotEmpty()) {
+            val hwFlags = hwLines(crops, batch)
+            val baseIdx = recGroups.indexOfFirst { it.first === rec }
+            if (baseIdx >= 0) {
+                val baseSel = recGroups[baseIdx].third.first
+                val moved = baseSel.filter { hwFlags[it] }
+                if (moved.isNotEmpty()) {
+                    recGroups[baseIdx] = Triple(rec, vocab, baseSel.filter { !hwFlags[it] } to false)
+                    recGroups.add(Triple(rhw, vocab, moved to false))
+                    val src = MutableList(crops.size) { crops[it] }
+                    for (j in moved) {
+                        src[j] = RecPreproc.cropLine(gray, boxes[j], height = hwHeight, window = hwWindow)
+                    }
+                    hwCropSrc = src
+                }
+            }
+        }
+
         val bestConf = FloatArray(crops.size) { -1.0f }
         for ((sess, vcb, selPair) in recGroups) {
             val (sel, asChars) = selPair
@@ -383,7 +441,11 @@ class IndraOcrEngine(
             val selWidths = IntArray(sel.size) { crops[sel[it]].width }
             for (part in RecPreproc.widthBatches(selWidths, batch)) {
                 val idx = part.map { sel[it] }
-                val src = if (sess === rec) tall else crops
+                val src = when {
+                    sess === rhw -> hwCropSrc
+                    sess === rec -> tall
+                    else -> crops
+                }
                 val padded = RecPreproc.padBatch(idx.map { src[it] })
                 val outNames = sess.outputNames
                 val hasConf = "conf" in outNames
@@ -456,7 +518,7 @@ class IndraOcrEngine(
                                 val h = max(1.0f, b[3] - b[1])
                                 val ix0 = floor(b[0] - RecPreproc.PAD_X * h)
                                 val cw = ceil(b[2] + RecPreproc.PAD_X * h) - ix0
-                                val f = cw / crops[j].width
+                                val f = cw / (if (sess === rhw) hwCropSrc[j].width else crops[j].width)
 
                                 val toks = keptIds.indices.map { ti ->
                                     val xPos = ix0 + (keptSteps[ti] + 0.5f) * stride * f
@@ -658,35 +720,72 @@ class IndraOcrEngine(
         val cls: FloatArray?,
         val same: FloatArray?,
         val numClasses: Int,
+        val tab: FloatArray? = null,
     )
 
-    private fun readingOrder(boxes: List<FloatArray>, texts: List<String>, w: Float, h: Float): OrderResult {
+    private fun readingOrder(
+        boxes: List<FloatArray>,
+        texts: List<String>,
+        w: Float,
+        h: Float,
+        gray: GrayImage? = null,
+        imgBoxes: List<FloatArray>? = null,
+    ): OrderResult {
         val n = boxes.size
         if (n < 2 || order == null) {
             return OrderResult(OrderPost.orderXycut(boxes), null, null, 0)
         }
         val feats = OrderPost.lineFeatures(boxes, w, h, texts)
         val mask = ByteArray(n) { 1 }
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(feats), longArrayOf(1, n.toLong(), OrderPost.N_FEATS.toLong())).use { fTensor ->
-            OnnxTensor.createTensor(env, ByteBuffer.wrap(mask), longArrayOf(1, n.toLong()), ai.onnxruntime.OnnxJavaType.BOOL).use { mTensor ->
-                order.run(mapOf("feats" to fTensor, "mask" to mTensor)).use { res ->
-                    val aTensor = res[0] as OnnxTensor
-                    val aArr = FloatArray(n * n)
-                    aTensor.floatBuffer.get(aArr)
-                    if (res.size() >= 3) {
-                        val clsT = res[1] as OnnxTensor
-                        val sameT = res[2] as OnnxTensor
-                        val numCls = clsT.info.shape[2].toInt()
-                        val clsArr = FloatArray(n * numCls)
-                        clsT.floatBuffer.get(clsArr)
-                        val sameArr = FloatArray(n * n)
-                        sameT.floatBuffer.get(sameArr)
-                        val ord = OrderPost.decodeBlocksOrder(aArr, sameArr, boxes, clsArr, n, numCls)
-                        return OrderResult(ord, clsArr, sameArr, numCls)
-                    }
-                    return OrderResult(OrderPost.decodeOrder(aArr, n), null, null, 0)
-                }
+        val tensors = ArrayList<OnnxTensor>()
+        try {
+            val fTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(feats), longArrayOf(1, n.toLong(), OrderPost.N_FEATS.toLong()))
+            tensors.add(fTensor)
+            val mTensor = OnnxTensor.createTensor(env, ByteBuffer.wrap(mask), longArrayOf(1, n.toLong()), ai.onnxruntime.OnnxJavaType.BOOL)
+            tensors.add(mTensor)
+            val feed = HashMap<String, OnnxTensor>()
+            feed["feats"] = fTensor
+            feed["mask"] = mTensor
+            val thumbSize = orderThumbs
+            if (thumbSize != null) {
+                val (th, tw) = thumbSize
+                val src = imgBoxes ?: boxes
+                val thumbData = if (gray != null) OrderPost.lineThumbs(gray, src, th, tw) else FloatArray(n * th * tw)
+                val tTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(thumbData), longArrayOf(1, n.toLong(), 1, th.toLong(), tw.toLong()))
+                tensors.add(tTensor)
+                feed["thumbs"] = tTensor
+                val hasImg = FloatArray(n) { if (gray != null) 1f else 0f }
+                val hTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(hasImg), longArrayOf(1, n.toLong()))
+                tensors.add(hTensor)
+                feed["has_img"] = hTensor
             }
+            order.run(feed).use { res ->
+                val aTensor = res[0] as OnnxTensor
+                val aArr = FloatArray(n * n)
+                aTensor.floatBuffer.get(aArr)
+                if (res.size() >= 3) {
+                    val clsT = res[1] as OnnxTensor
+                    val sameT = res[2] as OnnxTensor
+                    val numCls = clsT.info.shape[2].toInt()
+                    val clsArr = FloatArray(n * numCls)
+                    clsT.floatBuffer.get(clsArr)
+                    val sameArr = FloatArray(n * n)
+                    sameT.floatBuffer.get(sameArr)
+                    var tabArr: FloatArray? = null
+                    if (res.size() >= 4) {
+                        val tabT = res[3] as OnnxTensor
+                        val tabShape = tabT.info.shape
+                        val tabLen = tabShape.fold(1L) { acc, d -> acc * d }.toInt()
+                        tabArr = FloatArray(tabLen)
+                        tabT.floatBuffer.get(tabArr)
+                    }
+                    val ord = OrderPost.decodeBlocksOrder(aArr, sameArr, boxes, clsArr, n, numCls)
+                    return OrderResult(ord, clsArr, sameArr, numCls, tabArr)
+                }
+                return OrderResult(OrderPost.decodeOrder(aArr, n), null, null, 0)
+            }
+        } finally {
+            tensors.forEach { it.close() }
         }
     }
 
@@ -787,7 +886,9 @@ class IndraOcrEngine(
         }
         val (cleanBoxes, cleanRec) = tidyLines(nb, nrec, pageRtl)
         val texts = cleanRec.map { it.text }
-        val ordRes = readingOrder(cleanBoxes.map(::geo), texts, widthF, heightF)
+        val ordRes = runCatching {
+            readingOrder(cleanBoxes.map(::geo), texts, widthF, heightF, gray, cleanBoxes)
+        }.getOrElse { OrderResult(OrderPost.orderXycut(cleanBoxes.map(::geo)), null, null, 0) }
         var finalOrder = ordRes.order
         var cls = ordRes.cls
         var same = ordRes.same
@@ -874,6 +975,8 @@ class IndraOcrEngine(
         script?.close()
         groups.values.forEach { (s, _) -> s.close() }
         mathReader?.close()
+        recHw?.close()
+        hwCls?.close()
         opts.close()
     }
 

@@ -52,6 +52,48 @@ object OrderPost {
             (cp in 0x30000..0x3FFFD)
     }
 
+    /**
+     * Line thumbnails for order.onnx v1.2.0 (`thumbs` input [N,1,th,tw]): each line box grown by
+     * [ctx] line heights above/below, scaled to [th] rows keeping aspect (cut at [tw]), ink = 1.
+     * Bilinear resize (meta `order_thumbs_interp = linear`). Port of pipeline.line_thumbs.
+     */
+    fun lineThumbs(
+        gray: GrayImage,
+        boxes: List<FloatArray>,
+        th: Int,
+        tw: Int,
+        ctx: Float = 0.25f,
+    ): FloatArray {
+        val out = FloatArray(boxes.size * th * tw)
+        val H = gray.height
+        val W = gray.width
+        for (i in boxes.indices) {
+            val b = boxes[i]
+            val h = max(2.0f, b[3] - b[1])
+            val a = max(0, (b[1] - ctx * h).toInt())
+            val z = min(H, (b[3] + ctx * h).toInt())
+            val c = max(0, b[0].toInt())
+            val d = min(W, b[2].toInt())
+            if (z - a < 2 || d - c < 1) continue
+            val cw = d - c
+            val ch = z - a
+            val cropPixels = ByteArray(cw * ch)
+            for (y in 0 until ch) {
+                System.arraycopy(gray.pixels, (a + y) * W + c, cropPixels, y * cw, cw)
+            }
+            val crop = GrayImage(cw, ch, cropPixels)
+            val w = max(1, min(tw, (cw.toDouble() * th / ch).roundToInt()))
+            val r = ImageOps.resize(crop, w, th, forceBilinear = true)
+            val base = i * th * tw
+            for (y in 0 until th) {
+                for (x in 0 until w) {
+                    out[base + y * tw + x] = (255 - (r.pixels[y * w + x].toInt() and 0xFF)) / 255.0f
+                }
+            }
+        }
+        return out
+    }
+
     fun median(values: FloatArray): Float {
         if (values.isEmpty()) return 0f
         val sorted = values.sortedArray()

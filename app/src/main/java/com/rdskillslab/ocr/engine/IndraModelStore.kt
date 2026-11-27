@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.coroutineContext
 
 enum class ModelTier(
@@ -56,8 +54,14 @@ data class ModelDownloadState(
     val error: String? = null,
 )
 
+/**
+ * Indra model store. All weights ship inside the APK (assets/models/indra) and are extracted
+ * to filesDir on first launch — nothing is downloaded from the network.
+ * Weights provenance: datalab-to/indra-ocr @ v1.1.0.
+ */
 class IndraModelStore(context: Context) {
-    val modelDir: File = File(context.applicationContext.filesDir, "indra-models")
+    private val appContext = context.applicationContext
+    val modelDir: File = File(appContext.filesDir, "indra-models")
 
     private val _downloadState = MutableStateFlow(ModelDownloadState())
     val downloadState: StateFlow<ModelDownloadState> = _downloadState.asStateFlow()
@@ -84,6 +88,11 @@ class IndraModelStore(context: Context) {
         modelDir.listFiles()?.forEach { it.delete() }
     }
 
+    /** Extract every bundled tier (missing files only, unless forceSync). */
+    suspend fun installAll(forceSync: Boolean = false) =
+        downloadTiers(ModelTier.entries.toSet(), forceSync)
+
+    /** Extract the given tiers from bundled assets. Kept name-compatible with the old downloader. */
     suspend fun downloadTiers(tiers: Set<ModelTier>, forceSync: Boolean = false) = withContext(Dispatchers.IO) {
         val needed = tiers.flatMap { it.files }.distinct().filter {
             if (forceSync) true
@@ -100,8 +109,9 @@ class IndraModelStore(context: Context) {
         try {
             needed.forEachIndexed { idx, fileName ->
                 coroutineContext.ensureActive()
-                downloadSingleFile(fileName, idx + 1, needed.size)
+                extractAsset(fileName, idx + 1, needed.size)
             }
+            File(modelDir, ".model_version").writeText(MODEL_VERSION)
             _downloadState.value = ModelDownloadState()
         } catch (e: CancellationException) {
             _downloadState.value = ModelDownloadState()
@@ -109,71 +119,43 @@ class IndraModelStore(context: Context) {
         } catch (e: Exception) {
             _downloadState.value = _downloadState.value.copy(
                 isDownloading = false,
-                error = e.message ?: "Download failed",
+                error = e.message ?: "Model install failed",
             )
             throw e
         }
     }
 
-    private suspend fun downloadSingleFile(fileName: String, fileIndex: Int, totalFiles: Int) {
-        val url = URL(HF_BASE + fileName)
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-        }
+    private suspend fun extractAsset(fileName: String, fileIndex: Int, totalFiles: Int) {
+        val assetPath = "models/indra/$fileName"
+        val total = runCatching { appContext.assets.openFd(assetPath).use { it.length } }.getOrDefault(-1L)
         val tmp = File(modelDir, ".$fileName.tmp")
+        _downloadState.value = ModelDownloadState(true, fileName, fileIndex, totalFiles, 0L, total)
         try {
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code downloading $fileName")
-            }
-            val total = conn.contentLengthLong.coerceAtLeast(0L)
-            val dst = File(modelDir, fileName)
             var readTotal = 0L
-            _downloadState.value = ModelDownloadState(
-                isDownloading = true,
-                currentFile = fileName,
-                fileIndex = fileIndex,
-                totalFiles = totalFiles,
-                bytesRead = 0L,
-                totalBytes = total,
-            )
-            conn.inputStream.use { input ->
+            appContext.assets.open(assetPath).use { input ->
                 FileOutputStream(tmp).use { output ->
-                    val buf = ByteArray(32 * 1024)
+                    val buf = ByteArray(64 * 1024)
                     while (true) {
                         coroutineContext.ensureActive()
                         val n = input.read(buf)
                         if (n < 0) break
                         output.write(buf, 0, n)
                         readTotal += n
-                        _downloadState.value = ModelDownloadState(
-                            isDownloading = true,
-                            currentFile = fileName,
-                            fileIndex = fileIndex,
-                            totalFiles = totalFiles,
-                            bytesRead = readTotal,
-                            totalBytes = total,
-                        )
+                        _downloadState.value = ModelDownloadState(true, fileName, fileIndex, totalFiles, readTotal, total)
                     }
                     output.fd.sync()
                 }
             }
+            val dst = File(modelDir, fileName)
             if (dst.exists()) dst.delete()
-            if (!tmp.renameTo(dst)) {
-                throw IllegalStateException("Failed to finalize $fileName")
-            }
+            if (!tmp.renameTo(dst)) throw IllegalStateException("Failed to finalize $fileName")
         } catch (t: Throwable) {
             tmp.delete()
             throw t
-        } finally {
-            conn.disconnect()
         }
     }
 
     companion object {
         const val MODEL_VERSION = "v1.1.0"
-        private const val HF_BASE = "https://huggingface.co/datalab-to/indra-ocr/resolve/$MODEL_VERSION/"
     }
 }

@@ -33,6 +33,7 @@ class HybridOcrEngine(
     threads: Int = 4,
     enableMath: Boolean = true,
     keepFurniture: Boolean = false,
+    enableLayout: Boolean = true,
 ) : PageOcrEngine {
 
     private val indra: IndraOcrEngine? =
@@ -51,6 +52,15 @@ class HybridOcrEngine(
 
     private val orientOpts: OrtSession.SessionOptions?
     private val orientSess: OrtSession?
+    private val keepFurnitureFlag: Boolean = keepFurniture
+    private val tableNet: TableNet? =
+        if (mode != EngineMode.INDRA_FULL && enableLayout && ocriaDir != null &&
+            File(ocriaDir, "tablenet.onnx").let { it.isFile && it.length() > 0L }
+        ) {
+            TableNet(ocriaDir, threads)
+        } else {
+            null
+        }
 
     init {
         val orientFile = indraDir?.let { File(it, "orient.onnx") }
@@ -79,7 +89,7 @@ class HybridOcrEngine(
         } else {
             val gray = ImageOps.bitmapToGray(bitmap)
             val rgb = RgbImage.fromBitmap(bitmap)
-            recognizePage(gray, rgb, pageNumber, turn, onStage)
+            recognizePage(gray, rgb, pageNumber, turn, onStage, dpi = 200f)
         }
     }
 
@@ -119,9 +129,9 @@ class HybridOcrEngine(
                 val res = try {
                     val gray = ImageOps.bitmapToGray(bmp)
                     val rgb = RgbImage.fromBitmap(bmp)
-                    recognizePage(gray, rgb, pageIdx + 1, turn) { stage ->
+                    recognizePage(gray, rgb, pageIdx + 1, turn, { stage ->
                         onProgress?.invoke(idx, total, "Page ${pageIdx + 1}: $stage")
-                    }
+                    }, dpi = dpi)
                 } finally {
                     bmp.recycle()
                 }
@@ -149,6 +159,7 @@ class HybridOcrEngine(
         pageNumber: Int,
         turn: Boolean,
         onStage: ((String) -> Unit)?,
+        dpi: Float = 200f,
     ): OcrPageResult {
         val timings = LinkedHashMap<String, Long>()
         onStage?.invoke("Checking orientation & skew…")
@@ -202,14 +213,32 @@ class HybridOcrEngine(
         }
         val text = ocrLines.joinToString("\n") { it.text }
         timings["order_ms"] = (System.nanoTime() - tOrder0) / 1_000_000L
+
+        var markdown = text
+        var blocks: List<OcrBlock> = emptyList()
+        val net = tableNet
+        if (net != null && reads.lines.isNotEmpty()) {
+            onStage?.invoke("Analyzing layout & tables…")
+            val tLayout0 = System.nanoTime()
+            val layout = runCatching {
+                TableLayout.analyze(reads.lines, workGray, dpi, net, keepFurnitureFlag)
+            }.getOrNull()
+            timings["layout_ms"] = (System.nanoTime() - tLayout0) / 1_000_000L
+            if (layout != null) {
+                markdown = layout.markdown
+                blocks = layout.blocks.map { blk ->
+                    blk.copy(bbox = mapRectBack(blk.bbox, skew, q, workGray.width, workGray.height, wf, hf))
+                }
+            }
+        }
         timings["total_ms"] = timings.values.sum()
 
         return OcrPageResult(
             pageNumber = pageNumber,
             lines = ocrLines,
-            markdown = text,
+            markdown = markdown,
             text = text,
-            blocks = emptyList(),
+            blocks = blocks,
             rotationDeg = if (q == 0) 0 else 90 * ((4 - q) % 4),
             skewDeg = (skew * 100f).roundToInt() / 100f,
             vertical = false,
@@ -233,9 +262,24 @@ class HybridOcrEngine(
         return pts
     }
 
+    private fun mapRectBack(bbox: List<Float>, skew: Float, q: Int, w: Int, h: Int, wf: Float, hf: Float): List<Float> {
+        if (bbox.size < 4) return bbox
+        var pts: Quad = arrayOf(
+            floatArrayOf(bbox[0], bbox[1]),
+            floatArrayOf(bbox[2], bbox[1]),
+            floatArrayOf(bbox[2], bbox[3]),
+            floatArrayOf(bbox[0], bbox[3]),
+        )
+        if (skew != 0f) pts = Deskew.unrotateQuad(pts, skew, wf, hf)
+        if (q != 0) pts = rotateQuadBack(pts, q, w, h)
+        val e = OcriaDetPost.extent(pts)
+        return listOf(e[0], e[1], e[2], e[3])
+    }
+
     override fun close() {
         ocria?.close()
         indra?.close()
+        tableNet?.close()
         orientSess?.close()
         orientOpts?.close()
     }

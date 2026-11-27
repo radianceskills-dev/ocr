@@ -376,12 +376,12 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-                text = "OCR v1.0.0 • OCRia-nano-1 + Indra • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.1.0 • OCRia-nano-1 + Indra + TableNet • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "OCRia-nano-1 weights © LlamaIndex, licensed under an Open RAIL-M-based license (personal use permitted; use restrictions apply). Indra weights © Datalab. Models run entirely on-device.",
+                text = "OCRia-nano-1 weights © LlamaIndex, licensed under an Open RAIL-M-based license (personal use permitted; use restrictions apply). Indra weights © Datalab. All weights are bundled in this app and run entirely on-device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

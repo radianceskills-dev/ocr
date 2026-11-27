@@ -120,6 +120,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshModelStatus()
+        // All weights ship inside the APK: extract them to filesDir on first launch.
+        viewModelScope.launch {
+            try {
+                ocriaStore.installAll().getOrThrow()
+                modelStore.installAll()
+                refreshModelStatus()
+            } catch (_: CancellationException) {
+                refreshModelStatus()
+            } catch (e: Exception) {
+                refreshModelStatus()
+                _uiState.update { it.copy(error = "Model install failed: ${e.message}") }
+            }
+        }
         viewModelScope.launch {
             modelStore.downloadState.collect { dl ->
                 if (dl.isDownloading || ocriaStore.state.value.isDownloading) {
@@ -228,7 +241,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (state.wantMath) indraTiers.add(ModelTier.MATH)
             }
         }
-        launchDownload(indraTiers, ocriaTiers, forceSync = false, doneMessage = "Models downloaded and ready")
+        launchDownload(indraTiers, ocriaTiers, forceSync = false, doneMessage = "Models installed and ready")
     }
 
     fun downloadTier(tier: ModelTier) {
@@ -613,7 +626,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun getOrCreateEngine(st: MainUiState): PageOcrEngine = withContext(Dispatchers.IO) {
         val enableMath = st.mathReady && st.enableMath && st.engineMode != EngineMode.OCRIA_ONLY
         val key = "${st.engineMode.id}|${st.threads}|$enableMath|${st.keepFurniture}|" +
-            "${st.multilingualReady}|${st.ocriaCoreReady}|${st.orientReady}"
+            "${st.multilingualReady}|${st.ocriaCoreReady}|${st.orientReady}|${st.ocriaLayoutReady}"
         val cur = engine
         if (cur != null && engineConfigKey == key) {
             return@withContext cur
@@ -626,6 +639,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             threads = st.threads,
             enableMath = enableMath,
             keepFurniture = st.keepFurniture,
+            enableLayout = st.ocriaLayoutReady,
         )
         engine = created
         engineConfigKey = key

@@ -96,7 +96,7 @@ fun ModelSetupScreen(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = "OCR runs 100% offline using local neural models. Pick an engine, download its packs once, and extract clean Markdown from PDFs and images.",
+                text = "OCR runs 100% offline using local neural models. All weights ship inside the app — nothing is downloaded. Pick an engine and start extracting clean Markdown from PDFs and images.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -252,7 +252,7 @@ fun ModelSetupScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Fetching ${downloadState.currentFile}",
+                            text = "Installing ${downloadState.currentFile}",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -309,9 +309,9 @@ fun ModelSetupScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (downloadState.isDownloading) {
-                        "Downloading…"
+                        "Installing…"
                     } else {
-                        String.format(Locale.US, "Download Models (%.1f MB)", totalMb)
+                        String.format(Locale.US, "Install Models (%.1f MB)", totalMb)
                     },
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -340,7 +340,7 @@ fun ModelSetupScreen(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Once downloaded, this setup screen hides automatically. You can switch engines or add packs anytime in Settings.",
+                text = "Models are bundled in the app and prepared automatically. You can switch engines or restore packs anytime in Settings.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

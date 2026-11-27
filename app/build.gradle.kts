@@ -13,8 +13,17 @@ android {
         applicationId = "com.rdskillslab.ocr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.1.0"
+
+        // Ship arm64 native libs only; all model weights are bundled in assets/models.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    androidResources {
+        noCompress += listOf("onnx")
     }
 
     buildTypes {

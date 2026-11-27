@@ -62,7 +62,7 @@ object TableDecode {
         return if (n % 2 == 1) v[n / 2] else (v[n / 2 - 1] + v[n / 2]) / 2.0
     }
 
-    fun medianH(units: List<DUnit>, idx: Collection<Int>): Double {
+    fun medianH(units: List<DUnit>, idx: Iterable<Int>): Double {
         val hs = idx.map { units[it].h }.toMutableList()
         val m = median(hs)
         return if (m == 0.0 || m.isNaN()) 1.0 else m

@@ -224,7 +224,7 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-                text = "OCR v1.3.0 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.4.0 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

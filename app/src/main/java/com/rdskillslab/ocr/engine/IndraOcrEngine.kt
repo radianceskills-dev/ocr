@@ -13,6 +13,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -845,6 +847,9 @@ class IndraOcrEngine(
             skew = 0f
         }
         timings["orient_ms"] = (System.nanoTime() - tOrient0) / 1_000_000L
+
+        // Gentle contrast recovery for faint / low-contrast scans (no-op on full-range pages).
+        gray = ScanPreproc.normalize(gray)
 
         onStage?.invoke("Detecting text lines…")
         val tDet0 = System.nanoTime()

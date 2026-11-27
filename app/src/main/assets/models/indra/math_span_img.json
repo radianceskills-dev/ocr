@@ -1,0 +1,7 @@
+{
+ "height": 32,
+ "stride": 4,
+ "threshold": 0.5,
+ "min_cols": 2,
+ "merge_cols": 1
+}

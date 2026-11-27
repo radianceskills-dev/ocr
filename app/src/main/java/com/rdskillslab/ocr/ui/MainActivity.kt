@@ -255,7 +255,7 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
                                         add(state.engineMode.shortLabel)
                                         add("On-device")
                                         if (state.mathReady && state.enableMath) add("Math")
-                                        if (state.multilingualReady && state.engineMode == com.rdskillslab.ocr.engine.EngineMode.INDRA_FULL) add("Multi")
+                                        if (state.multilingualReady && state.multilingualReady) add("Multi")
                                     }.joinToString(" • ")
                                     Text(
                                         text = capabilities,
@@ -317,8 +317,6 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         ModelSetupScreen(
-                            engineMode = state.engineMode,
-                            onEngineModeChange = vm::setEngineMode,
                             downloadState = state.downloadState,
                         )
                     }
@@ -466,34 +464,26 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
 
     if (showSettings) {
         SettingsSheet(
-            engineMode = state.engineMode,
             coreReady = state.coreReady,
             mathReady = state.mathReady,
             multilingualReady = state.multilingualReady,
             orientReady = state.orientReady,
-            ocriaCoreReady = state.ocriaCoreReady,
-            ocriaLayoutReady = state.ocriaLayoutReady,
             coreBytes = state.coreBytes,
             mathBytes = state.mathBytes,
             multilingualBytes = state.multilingualBytes,
             orientBytes = state.orientBytes,
-            ocriaCoreBytes = state.ocriaCoreBytes,
-            ocriaLayoutBytes = state.ocriaLayoutBytes,
             totalDownloadedBytes = state.downloadedBytes,
             downloadState = state.downloadState,
             autoOrient = state.autoOrient,
             keepFurniture = state.keepFurniture,
             enableMath = state.enableMath,
-            indraFallback = state.indraFallback,
             pdfDpi = state.pdfDpi,
             threads = state.threads,
             isOcrRunning = state.isRunning,
             onDismiss = { showSettings = false },
-            onEngineModeChange = vm::setEngineMode,
             onAutoOrientChange = vm::setAutoOrient,
             onKeepFurnitureChange = vm::setKeepFurniture,
             onEnableMathChange = vm::setEnableMath,
-            onIndraFallbackChange = vm::setIndraFallback,
             onPdfDpiChange = vm::setPdfDpi,
             onThreadsChange = vm::setThreads,
         )

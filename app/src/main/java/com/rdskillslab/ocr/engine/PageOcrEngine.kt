@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 
 /**
- * Common OCR engine contract shared by HybridOcrEngine (Hybrid + OCRia-only) and IndraOcrEngine.
+ * Common OCR engine contract for IndraOcrEngine (Datalab Indra v1.2.0, 100% offline).
  */
 interface PageOcrEngine : AutoCloseable {
     suspend fun recognizeBitmap(

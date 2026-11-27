@@ -1,51 +1,37 @@
 # OCR
 
 On-device OCR for Android by RDSkills Lab (`com.rdskillslab.ocr`). Extracts clean Markdown from
-PDFs and images using ONNX Runtime — 100% offline, files never leave the device.
-**All model weights ship inside the APK** — nothing is downloaded at runtime, ever.
+PDFs and images using **Datalab Indra OCR v1.2.0** on ONNX Runtime — 100% offline, files never
+leave the device. **All model weights ship inside the APK** — nothing is downloaded at runtime, ever.
 
-## Engine modes
+## Engine
 
-| Mode | Stack |
-|------|-------|
-| **Hybrid** (default) | Indra `orient.onnx` + Kotlin deskew → OCRia-nano-1 detection, script routing & recognition → TableNet layout |
-| **OCRia Only** | Pure OCRia-nano-1 (sideways retry + router flip + Kotlin deskew) + TableNet layout |
-| **Indra Full** | Classic Datalab Indra pipeline (det/rec/order/orient + optional multilingual & math) |
+**Datalab Indra OCR v1.2.0** — a single, 100% offline CPU pipeline (ONNX Runtime, no PyTorch/GPU).
+All weights ship inside the APK; nothing is downloaded at runtime.
 
-On first launch the bundled weights (~77 MB, stored uncompressed in the APK) are copied out of
-assets into the app's private storage. No network access is required at any point.
+| Capability | Details |
+|---|---|
+| **Languages** | 95 measured (83 at char-F1 ≥ 0.90): Latin (~50 langs), Cyrillic, Greek, CJK, Arabic/Hebrew/RTL, Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia, Thai, Lao, Khmer, **Myanmar**, Sinhala, Georgian, Armenian, Ethiopic |
+| **Script routing** | `script.onnx` per-line classifier → `rec.onnx` / `rec_cjk` / `rec_rtl` / `rec_world` |
+| **Handwriting** | Latin-script handwriting (`hw.onnx` + `rec_hw.onnx`); cursive/faint pencil remains difficult |
+| **Tables** | Native v1.2.0 structure: `tsr_rel` + `tsr_split` + `tsr_refine` (7.3 MB), +16.3 pts on OmniParseBench |
+| **Math** | Inline & display LaTeX (`math_enc` / `math_dec_*` / `math_span*`) |
+| **Layout** | `order.onnx` v1.2.0 with line thumbnails: headings, lists, captions, footnotes, headers/footers |
+| **Orientation** | `orient.onnx` + deskew; sideways/upside-down/tilted pages |
 
-## OCRia-nano-1 pipeline (Kotlin port of LiteParse `ocr/ocria`)
+## Native tables (Indra v1.2.0)
 
-- `det.onnx` segmentation → 4-connected components → min-area rects → shrink expansion →
-  collinear merge → adaptive second pass for small print → faint short-token recovery.
-- `router.onnx` picks the page's script group (Latin / CJK / RTL / World) by width share,
-  per-line overrides, and an upside-down flip vote.
-- `rec_*.onnx` recognizers with **in-graph CTC decode** (`ids`, `conf`), width-sorted batches of 32
-  padded to 128 px, charset index `chars[id-1]`, RTL visual→logical bidi reordering.
-- Latin rescue (page + per-line), off-script re-reads, homoglyph cleanup, gutter splitting.
+Table blocks detected by `order.onnx` are decoded by `tsr_rel.onnx` (word-pair relations:
+same cell / same row / same column + header/outside tags), optionally refined by `tsr_split.onnx`
+(row/column separator maps) and `tsr_refine.onnx` (header word refinement). A false-table
+verifier (`table_verify.json`) relabels charts/prose misclassified as tables.
 
-## TableNet layout (Phase 2)
+## Math & handwriting
 
-`tablenet.onnx` (Kotlin port of LiteParse `ocr/table_model`) runs over recognized lines:
-
-- 68-dim unit features: geometry, Fourier positional encoding, text projection profiles
-  (approximated from line geometry), and raster rule-line features (dark-run detection +
-  union-find merge at 1024 px).
-- Node / pair / block-class heads → table grouping, header-band detection, row/column grid
-  decoding with spans, ruled-lattice reconstruction, unruled-row folding, TOC/prose/chart
-  rejection.
-- Tables render as Markdown pipes (HTML when spans are present); headings, titles, captions,
-  lists and code blocks are recovered from block classes in reading order.
-
-## Math & fallback (Phase 3)
-
-- **Formula → LaTeX:** blocks TableNet classifies as `Formula` are re-read with the bundled Indra
-  MathRec stack (`mathcls`/`math_enc`/`math_dec_*`); confident results render as display equations
-  (`$$…$$`). Gated by the "Math LaTeX recognition" setting (Hybrid / Indra modes).
-- **Indra fallback (optional):** low-confidence OCRia lines (< 0.6) can be re-recognized with the
-  Indra base recognizer; the higher-confidence result wins. Off by default ("Indra fallback for
-  weak lines" setting).
+- **Math LaTeX:** `mathcls.onnx` flags formula lines; `math_enc` + `math_dec_*` transcribe to LaTeX;
+  `math_span*` handles inline formulas inside non-Latin text. Gated by the "Math LaTeX recognition" setting.
+- **Handwriting (Latin):** `hw.onnx` classifies handwritten lines; `rec_hw.onnx` recognizes them.
+  Non-Latin handwriting is a known limitation of sub-100 MB CPU models.
 
 ## Build
 
@@ -58,8 +44,8 @@ The APK targets **arm64-v8a only** (`abiFilters`) to keep size down; expected ~1
 
 ## Licenses & notices
 
-- **OCRia-nano-1** weights © LlamaIndex, distributed under an Open RAIL-M-based license
-  (personal use permitted; behavioral use restrictions apply). Weights are **bundled in the APK**,
-  pinned to HuggingFace commit `53d45fe6803a568deedb081550c2fdb97cc99f97`.
-- **Indra** weights © Datalab (`datalab-to/indra-ocr`, pinned `v1.1.0`), **bundled in the APK**.
+- **Indra OCR v1.2.0** weights © Datalab (`datalab-to/indra-ocr`, tag `v1.2.0`), **bundled in the APK**.
+  Model weights: Modified OpenRAIL-M (free for research, personal use, and startups under $5M
+  revenue/funding; cannot be used competitively with Datalab's API). Code: Apache 2.0.
+  Full `MODEL_LICENSE` text included in the app's About/Licenses screen.
 - App source © RDSkills Lab. ONNX Runtime 1.21.0 (MIT).

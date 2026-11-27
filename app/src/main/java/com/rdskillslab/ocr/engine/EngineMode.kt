@@ -1,32 +1,23 @@
 package com.rdskillslab.ocr.engine
 
+/**
+ * The app ships a single engine: Datalab Indra OCR v1.2.0 (100% offline, all weights bundled).
+ * Kept as a one-entry enum so existing prefs/UI code that references EngineMode still compiles.
+ */
 enum class EngineMode(
     val id: String,
     val label: String,
     val shortLabel: String,
     val description: String,
 ) {
-    HYBRID(
-        id = "hybrid",
-        label = "Hybrid",
-        shortLabel = "Hybrid",
-        description = "Indra orientation + OCRia detection, layout & recognition + lazy Indra math",
-    ),
-    OCRIA_ONLY(
-        id = "ocria",
-        label = "OCRia Only",
-        shortLabel = "OCRia",
-        description = "Lightweight OCRia-nano-1 stack (~13–30 MB), no Indra weights loaded",
-    ),
-    INDRA_FULL(
+    INDRA(
         id = "indra",
-        label = "Indra Full",
+        label = "Indra OCR",
         shortLabel = "Indra",
-        description = "Classic Datalab Indra ONNX pipeline for side-by-side comparison",
+        description = "Datalab Indra v1.2.0 — 95 languages, handwriting (Latin), native tables, math LaTeX. 100% offline.",
     );
 
     companion object {
-        fun fromId(id: String?): EngineMode =
-            entries.firstOrNull { it.id == id } ?: HYBRID
+        fun fromId(id: String?): EngineMode = INDRA
     }
 }

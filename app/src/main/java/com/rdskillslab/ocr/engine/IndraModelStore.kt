@@ -18,29 +18,39 @@ enum class ModelTier(
     val approxSizeMb: Float,
     val files: List<String>,
 ) {
-    ORIENT(
-        label = "Page Orientation",
-        description = "Fast 0°/90°/180°/270° page orientation detector (used by Hybrid mode)",
-        approxSizeMb = 0.4f,
-        files = listOf("orient.onnx"),
-    ),
     CORE(
         label = "Indra Core OCR",
-        description = "Legacy Indra line detection, reading order, orientation, and Latin recognition",
-        approxSizeMb = 8.6f,
-        files = listOf("det.onnx", "rec.onnx", "order.onnx", "orient.onnx", "meta.json"),
+        description = "Line detection, script routing, orientation, reading order & layout (v1.2.0)",
+        approxSizeMb = 4.5f,
+        files = listOf("det.onnx", "rec.onnx", "script.onnx", "orient.onnx", "rotcls.onnx", "order.onnx", "meta.json"),
     ),
     MULTILINGUAL(
         label = "Indra Multilingual",
-        description = "CJK, RTL, and global scripts for Indra Full mode",
-        approxSizeMb = 19.8f,
-        files = listOf("script.onnx", "rec_cjk.onnx", "rec_rtl.onnx", "rec_world.onnx"),
+        description = "CJK, RTL, and world scripts (95 languages incl. Myanmar, Thai, Indic)",
+        approxSizeMb = 19.7f,
+        files = listOf("rec_cjk.onnx", "rec_rtl.onnx", "rec_world.onnx"),
+    ),
+    HANDWRITING(
+        label = "Handwriting (Latin)",
+        description = "Handwriting classifier + recognizer for Latin-script handwritten pages",
+        approxSizeMb = 5.0f,
+        files = listOf("hw.onnx", "rec_hw.onnx"),
+    ),
+    TABLES(
+        label = "Native Tables",
+        description = "Indra v1.2.0 table structure: cell relations, separator maps, header refinement",
+        approxSizeMb = 7.3f,
+        files = listOf("tsr_rel.onnx", "tsr_split.onnx", "tsr_refine.onnx", "table_verify.json"),
     ),
     MATH(
         label = "Math & LaTeX",
-        description = "Inline and display formula detection with LaTeX transcription (Hybrid & Indra)",
-        approxSizeMb = 19.0f,
-        files = listOf("mathcls.onnx", "math_enc.onnx", "math_dec_init.onnx", "math_dec_step.onnx", "math_meta.json"),
+        description = "Inline and display formula detection with LaTeX transcription",
+        approxSizeMb = 32.0f,
+        files = listOf(
+            "mathcls.onnx", "math_enc.onnx", "math_dec_init.onnx", "math_dec_step.onnx",
+            "math_dec_step_kv.onnx", "math_meta.json", "math_accept.json", "math_gate.json",
+            "math_span.onnx", "math_span.json", "math_span_img.onnx", "math_span_img.json",
+        ),
     ),
 }
 
@@ -57,7 +67,7 @@ data class ModelDownloadState(
 /**
  * Indra model store. All weights ship inside the APK (assets/models/indra) and are extracted
  * to filesDir on first launch — nothing is downloaded from the network.
- * Weights provenance: datalab-to/indra-ocr @ v1.1.0.
+ * Weights provenance: datalab-to/indra-ocr @ v1.2.0.
  */
 class IndraModelStore(context: Context) {
     private val appContext = context.applicationContext
@@ -70,9 +80,7 @@ class IndraModelStore(context: Context) {
         tier.files.all { File(modelDir, it).let { f -> f.isFile && f.length() > 0L } }
 
     fun isCoreReady(): Boolean =
-        listOf("det.onnx", "rec.onnx", "meta.json").all { File(modelDir, it).let { f -> f.isFile && f.length() > 0L } }
-
-    fun isOrientReady(): Boolean = isTierReady(ModelTier.ORIENT)
+        listOf("det.onnx", "rec.onnx", "script.onnx", "meta.json").all { File(modelDir, it).let { f -> f.isFile && f.length() > 0L } }
 
     fun downloadedBytes(): Long =
         modelDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.sumOf { it.length() } ?: 0L
@@ -156,6 +164,6 @@ class IndraModelStore(context: Context) {
     }
 
     companion object {
-        const val MODEL_VERSION = "v1.1.0"
+        const val MODEL_VERSION = "v1.2.0"
     }
 }

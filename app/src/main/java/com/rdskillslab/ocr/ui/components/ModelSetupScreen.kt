@@ -18,9 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.rdskillslab.ocr.engine.EngineMode
 import com.rdskillslab.ocr.engine.ModelDownloadState
 import com.rdskillslab.ocr.theme.IndraTabularStyle
 import java.util.Locale
@@ -41,8 +37,6 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSetupScreen(
-    engineMode: EngineMode,
-    onEngineModeChange: (EngineMode) -> Unit,
     downloadState: ModelDownloadState,
     modifier: Modifier = Modifier,
 ) {
@@ -64,7 +58,7 @@ fun ModelSetupScreen(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = "OCR runs 100% offline using local neural models. All weights ship inside the app and are prepared automatically — nothing is downloaded. Pick an engine and start extracting clean Markdown from PDFs and images.",
+                text = "OCR runs 100% offline using Datalab Indra v1.2.0 (95 languages, native tables, math LaTeX). All weights ship inside the app and are prepared automatically — nothing is downloaded.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -84,31 +78,6 @@ fun ModelSetupScreen(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "OCR ENGINE",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val modes = EngineMode.entries
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                modes.forEachIndexed { idx, mode ->
-                    SegmentedButton(
-                        selected = engineMode == mode,
-                        onClick = { onEngineModeChange(mode) },
-                        enabled = !busy,
-                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
-                        label = { Text(mode.shortLabel, style = MaterialTheme.typography.labelMedium) },
-                    )
-                }
-            }
-            Text(
-                text = engineMode.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
         AnimatedVisibility(visible = busy) {

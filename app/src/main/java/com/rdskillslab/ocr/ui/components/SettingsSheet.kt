@@ -56,7 +56,6 @@ import com.rdskillslab.ocr.engine.EngineMode
 import com.rdskillslab.ocr.engine.IndraModelStore
 import com.rdskillslab.ocr.engine.ModelDownloadState
 import com.rdskillslab.ocr.engine.ModelTier
-import com.rdskillslab.ocr.engine.OcriaTier
 import com.rdskillslab.ocr.theme.IndraTabularStyle
 import com.rdskillslab.ocr.theme.IndraTheme
 import java.util.Locale
@@ -64,34 +63,26 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
-    engineMode: EngineMode,
     coreReady: Boolean,
     mathReady: Boolean,
     multilingualReady: Boolean,
     orientReady: Boolean,
-    ocriaCoreReady: Boolean,
-    ocriaLayoutReady: Boolean,
     coreBytes: Long,
     mathBytes: Long,
     multilingualBytes: Long,
     orientBytes: Long,
-    ocriaCoreBytes: Long,
-    ocriaLayoutBytes: Long,
     totalDownloadedBytes: Long,
     downloadState: ModelDownloadState,
     autoOrient: Boolean,
     keepFurniture: Boolean,
     enableMath: Boolean,
-    indraFallback: Boolean,
     pdfDpi: Int,
     threads: Int,
     isOcrRunning: Boolean,
     onDismiss: () -> Unit,
-    onEngineModeChange: (EngineMode) -> Unit,
     onAutoOrientChange: (Boolean) -> Unit,
     onKeepFurnitureChange: (Boolean) -> Unit,
     onEnableMathChange: (Boolean) -> Unit,
-    onIndraFallbackChange: (Boolean) -> Unit,
     onPdfDpiChange: (Int) -> Unit,
     onThreadsChange: (Int) -> Unit,
 ) {
@@ -129,32 +120,6 @@ fun SettingsSheet(
             }
 
             // Engine mode
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "OCR ENGINE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { heading() },
-                )
-                val modes = EngineMode.entries
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { idx, mode ->
-                        SegmentedButton(
-                            selected = engineMode == mode,
-                            onClick = { onEngineModeChange(mode) },
-                            enabled = !downloadState.isDownloading && !isOcrRunning,
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
-                            label = { Text(mode.shortLabel, style = MaterialTheme.typography.labelMedium) },
-                        )
-                    }
-                }
-                Text(
-                    text = engineMode.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             // Models — bundled with the app (read-only)
@@ -180,7 +145,7 @@ fun SettingsSheet(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "OCRia-nano-1, TableNet layout and the Indra packs (orientation, core, multilingual, math) ship inside the APK and are prepared automatically on first launch. Nothing is downloaded — packs cannot be added, removed or changed.",
+                        text = "Datalab Indra v1.2.0 (95 languages, native tables, math LaTeX, Latin handwriting) ships inside the APK and is prepared automatically on first launch. Nothing is downloaded — packs cannot be added, removed or changed.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -215,14 +180,6 @@ fun SettingsSheet(
                     subtitle = "Transcribe inline and display equations using MathRec",
                     checked = enableMath,
                     onCheckedChange = onEnableMathChange,
-                )
-            }
-            if (coreReady && engineMode != EngineMode.INDRA_FULL) {
-                SettingSwitchRow(
-                    title = "Indra fallback for weak lines",
-                    subtitle = "Re-read low-confidence OCRia lines with Indra (slower, may improve hard scans)",
-                    checked = indraFallback,
-                    onCheckedChange = onIndraFallbackChange,
                 )
             }
 
@@ -267,7 +224,7 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-                text = "OCR v1.2.1 • OCRia-nano-1 + Indra + TableNet • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.3.0 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

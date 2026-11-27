@@ -60,8 +60,8 @@ class TableNet(modelDir: File, threads: Int = 4) : AutoCloseable {
                 val node = FloatArray(n * 2)
                 nodeT.floatBuffer.position(0)
                 nodeT.floatBuffer.get(node)
-                val pairShape = pairT.info.shape
-                val nPair = pairShape[0].toInt()
+                val pairShape = pairT.info.shape // [1, 5, N, N] — batch, channel, N, N
+                val nPair = pairShape[pairShape.size - 3].toInt()
                 val pair = FloatArray(nPair * n * n)
                 pairT.floatBuffer.position(0)
                 pairT.floatBuffer.get(pair)

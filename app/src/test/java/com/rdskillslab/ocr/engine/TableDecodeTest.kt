@@ -220,4 +220,40 @@ class TableDecodeTest {
         val grid2 = Grid(cells, mutableListOf(0), 3, 2)
         assertTrue(TableDecode.toMarkdown(grid2).startsWith("<table>"))
     }
+
+    /**
+     * Regression: TableNet's `pair` output is [1,5,N,N]; the channel count must come from the
+     * channel dim (5), not the batch dim (1). With all five channels present, a borderless
+     * grid of units decodes into a real multi-column table (and does not throw on channels 1-4).
+     */
+    @Test
+    fun multiChannelPairDecodesBorderlessTable() {
+        val n = 12
+        val cols = 4
+        val us = ArrayList<DUnit>()
+        for (i in 0 until n) {
+            val c = i % cols; val r = i / cols
+            val x0 = 40.0 + c * 90.0; val y0 = 100.0 + r * 20.0
+            us.add(DUnit(doubleArrayOf(x0, y0, x0 + 60, y0 + 12), "cell$i", 12.0 / 1.4))
+        }
+        val node = FloatArray(n * 2)
+        for (i in 0 until n) { node[i * 2] = 6f; node[i * 2 + 1] = if (i < cols) 4f else -4f }
+        val pair = FloatArray(5 * n * n) { -6f }
+        fun setP(k: Int, i: Int, j: Int, v: Float) { pair[(k * n + i) * n + j] = v }
+        for (i in 0 until n) for (j in 0 until n) {
+            setP(0, i, j, 6f)
+            if (i == j) setP(3, i, j, 6f)
+            if (i / cols == j / cols) setP(1, i, j, 5f)
+            if (i % cols == j % cols) setP(2, i, j, 5f)
+            setP(4, i, j, 5f)
+        }
+        val cls = FloatArray(n * 13) { -3f }
+        for (i in 0 until n) cls[i * 13 + 6] = 5f
+        val logits = TLogits(n, node, pair, cls, 5, 13)
+        val g = TableDecode.decodeGrid(us, (0 until n).toList(), logits, DecodeOptions())
+        assertEquals(4, g.nCols)
+        assertEquals(3, g.nRows)
+        val md = TableDecode.toMarkdown(g)
+        assertTrue(md.startsWith("| cell0 | cell1 | cell2 | cell3 |"))
+    }
 }

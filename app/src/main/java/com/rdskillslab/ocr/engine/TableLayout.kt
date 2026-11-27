@@ -87,11 +87,12 @@ object TableLayout {
         val tableUnits = HashSet<Int>()
         val rawGroups = TableDecode.decodeTables(units, logits, opt)
         var rejCols = 0; var rejToc = 0; var rejChart = 0; var rejProse = 0; var gridErr = 0
+        var firstErr: String? = null
         var maxNode0 = Float.NEGATIVE_INFINITY
         for (i in 0 until n) maxNode0 = max(maxNode0, logits.node(i, 0))
         for (g0 in rawGroups) {
             if (g0.size < 2) continue
-            val decoded = runCatching {
+            val decodedRes = runCatching {
                 var grid = TableDecode.decodeGrid(units, g0, logits, opt)
                 var ruled = false
                 if (rules != null) {
@@ -104,8 +105,18 @@ object TableLayout {
                     }
                 }
                 Pair(grid, ruled)
-            }.getOrNull()
-            if (decoded == null) { gridErr++; continue }
+            }
+            val decoded = decodedRes.getOrNull()
+            if (decoded == null) {
+                gridErr++
+                if (firstErr == null) {
+                    val e = decodedRes.exceptionOrNull()
+                    val frame = e?.stackTrace?.firstOrNull { it.className.startsWith("com.rdskillslab") }
+                    firstErr = "${e?.javaClass?.simpleName}: ${e?.message}" +
+                        (if (frame != null) " @ ${frame.fileName}:${frame.lineNumber}" else "")
+                }
+                continue
+            }
             val (grid, ruled) = decoded
             if (grid.nCols < 2) { rejCols++; continue }
             if (!ruled && TableDecode.isToc(grid)) { rejToc++; continue }
@@ -118,7 +129,8 @@ object TableLayout {
         val stats = "layout: $n units · node0 max ${"%.2f".format(maxNode0)} · ${rawGroups.size} groups → ${tables.size} tables" +
             (if (rejCols + rejToc + rejChart + rejProse + gridErr > 0)
                 " (rej: $rejCols cols, $rejToc toc, $rejChart chart, $rejProse prose, $gridErr err)" else "") +
-            " · rules ${rules?.h?.size ?: 0}h/${rules?.v?.size ?: 0}v"
+            " · rules ${rules?.h?.size ?: 0}h/${rules?.v?.size ?: 0}v" +
+            (if (firstErr != null) " · ERR $firstErr" else "")
 
         // ---- layout blocks (same_block head, pair channel 4)
         val regions = ArrayList<Region>()

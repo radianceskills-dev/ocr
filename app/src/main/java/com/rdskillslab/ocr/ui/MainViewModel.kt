@@ -61,6 +61,7 @@ data class MainUiState(
     val autoOrient: Boolean = true,
     val keepFurniture: Boolean = false,
     val enableMath: Boolean = true,
+    val indraFallback: Boolean = false,
     val pdfDpi: Int = 200,
     val threads: Int = 4,
 
@@ -104,6 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             autoOrient = prefs.getBoolean(KEY_AUTO_ORIENT, true),
             keepFurniture = prefs.getBoolean(KEY_KEEP_FURNITURE, false),
             enableMath = prefs.getBoolean(KEY_ENABLE_MATH, true),
+            indraFallback = prefs.getBoolean(KEY_INDRA_FALLBACK, false),
             pdfDpi = prefs.getInt(KEY_PDF_DPI, 200),
             threads = prefs.getInt(KEY_THREADS, 4),
             wantOrient = prefs.getBoolean(KEY_WANT_ORIENT, true),
@@ -208,6 +210,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setEnableMath(value: Boolean) {
         prefs.edit().putBoolean(KEY_ENABLE_MATH, value).apply()
         _uiState.update { it.copy(enableMath = value) }
+    }
+
+    fun setIndraFallback(value: Boolean) {
+        prefs.edit().putBoolean(KEY_INDRA_FALLBACK, value).apply()
+        _uiState.update { it.copy(indraFallback = value) }
     }
 
     fun setPdfDpi(dpi: Int) {
@@ -625,7 +632,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun getOrCreateEngine(st: MainUiState): PageOcrEngine = withContext(Dispatchers.IO) {
         val enableMath = st.mathReady && st.enableMath && st.engineMode != EngineMode.OCRIA_ONLY
-        val key = "${st.engineMode.id}|${st.threads}|$enableMath|${st.keepFurniture}|" +
+        val key = "${st.engineMode.id}|${st.threads}|$enableMath|${st.keepFurniture}|${st.indraFallback}|" +
             "${st.multilingualReady}|${st.ocriaCoreReady}|${st.orientReady}|${st.ocriaLayoutReady}"
         val cur = engine
         if (cur != null && engineConfigKey == key) {
@@ -640,6 +647,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             enableMath = enableMath,
             keepFurniture = st.keepFurniture,
             enableLayout = st.ocriaLayoutReady,
+            indraFallback = st.indraFallback,
         )
         engine = created
         engineConfigKey = key
@@ -682,6 +690,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_AUTO_ORIENT = "auto_orient"
         private const val KEY_KEEP_FURNITURE = "keep_furniture"
         private const val KEY_ENABLE_MATH = "enable_math"
+        private const val KEY_INDRA_FALLBACK = "indra_fallback"
         private const val KEY_PDF_DPI = "pdf_dpi"
         private const val KEY_THREADS = "threads"
         private const val KEY_WANT_ORIENT = "want_orient"

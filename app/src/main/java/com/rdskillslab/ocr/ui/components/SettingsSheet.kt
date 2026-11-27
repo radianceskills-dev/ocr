@@ -82,6 +82,7 @@ fun SettingsSheet(
     autoOrient: Boolean,
     keepFurniture: Boolean,
     enableMath: Boolean,
+    indraFallback: Boolean,
     pdfDpi: Int,
     threads: Int,
     isOcrRunning: Boolean,
@@ -97,6 +98,7 @@ fun SettingsSheet(
     onAutoOrientChange: (Boolean) -> Unit,
     onKeepFurnitureChange: (Boolean) -> Unit,
     onEnableMathChange: (Boolean) -> Unit,
+    onIndraFallbackChange: (Boolean) -> Unit,
     onPdfDpiChange: (Int) -> Unit,
     onThreadsChange: (Int) -> Unit,
 ) {
@@ -334,6 +336,14 @@ fun SettingsSheet(
                     onCheckedChange = onEnableMathChange,
                 )
             }
+            if (coreReady && engineMode != EngineMode.INDRA_FULL) {
+                SettingSwitchRow(
+                    title = "Indra fallback for weak lines",
+                    subtitle = "Re-read low-confidence OCRia lines with Indra (slower, may improve hard scans)",
+                    checked = indraFallback,
+                    onCheckedChange = onIndraFallbackChange,
+                )
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -376,7 +386,7 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-                text = "OCR v1.1.2 • OCRia-nano-1 + Indra + TableNet • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.2.0 • OCRia-nano-1 + Indra + TableNet • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

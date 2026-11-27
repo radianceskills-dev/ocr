@@ -494,6 +494,7 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
             autoOrient = state.autoOrient,
             keepFurniture = state.keepFurniture,
             enableMath = state.enableMath,
+            indraFallback = state.indraFallback,
             pdfDpi = state.pdfDpi,
             threads = state.threads,
             isOcrRunning = state.isRunning,
@@ -509,6 +510,7 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
             onAutoOrientChange = vm::setAutoOrient,
             onKeepFurnitureChange = vm::setKeepFurniture,
             onEnableMathChange = vm::setEnableMath,
+            onIndraFallbackChange = vm::setIndraFallback,
             onPdfDpiChange = vm::setPdfDpi,
             onThreadsChange = vm::setThreads,
         )

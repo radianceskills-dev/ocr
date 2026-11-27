@@ -38,6 +38,15 @@ assets into the app's private storage. No network access is required at any poin
 - Tables render as Markdown pipes (HTML when spans are present); headings, titles, captions,
   lists and code blocks are recovered from block classes in reading order.
 
+## Math & fallback (Phase 3)
+
+- **Formula → LaTeX:** blocks TableNet classifies as `Formula` are re-read with the bundled Indra
+  MathRec stack (`mathcls`/`math_enc`/`math_dec_*`); confident results render as display equations
+  (`$$…$$`). Gated by the "Math LaTeX recognition" setting (Hybrid / Indra modes).
+- **Indra fallback (optional):** low-confidence OCRia lines (< 0.6) can be re-recognized with the
+  Indra base recognizer; the higher-confidence result wins. Off by default ("Indra fallback for
+  weak lines" setting).
+
 ## Build
 
 ```

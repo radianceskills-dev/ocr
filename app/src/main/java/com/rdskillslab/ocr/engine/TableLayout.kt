@@ -39,6 +39,7 @@ object TableLayout {
         dpi: Float,
         net: TableNet,
         keepFurniture: Boolean,
+        mathRead: ((List<FloatArray>) -> List<Pair<String, Float>>)? = null,
     ): Result {
         val n = lines.size
         if (n < 2 || n > MAX_UNITS) return Result("", emptyList(), 0, "skipped: n=$n")
@@ -147,7 +148,10 @@ object TableLayout {
                         if (filtered.isEmpty()) continue
                         val cls = classOf(filtered, logits)
                         val boxes = filtered.map { units[it].bx }
-                        val text = TableDecode.readingOrder(boxes).joinToString(" ") { units[filtered[it]].text }
+                        var text = TableDecode.readingOrder(boxes).joinToString(" ") { units[filtered[it]].text }
+                        if (cls == 9 && mathRead != null) {
+                            formulaText(filtered, units, scale, mathRead)?.let { text = it }
+                        }
                         val bbox = TableDecode.bboxOf(units, filtered)
                         regions.add(Region(bbox, text, cls, false))
                         ocrBlocks.add(
@@ -173,6 +177,64 @@ object TableLayout {
             md.append(piece)
         }
         return Result(md.toString(), ocrBlocks, tables.size, "$stats · ${ocrBlocks.size} blocks")
+    }
+
+    /** Minimum mean token confidence to accept a MathReader result (mirrors MathReader.MATH_MIN_CONF). */
+    private const val MATH_CONF = 0.9f
+
+    /**
+     * Recognize a Formula-class block with the Indra math reader. [idx] are unit indices in
+     * reading order; their point boxes are scaled to work-frame pixels for the recognizer.
+     * Confident math lines become display equations ($$…$$); other lines keep their OCRia text.
+     */
+    internal fun formulaText(
+        idx: List<Int>,
+        units: List<DUnit>,
+        scale: Float,
+        mathRead: (List<FloatArray>) -> List<Pair<String, Float>>,
+    ): String? {
+        if (idx.isEmpty()) return null
+        val order = TableDecode.readingOrder(idx.map { units[it].bx })
+        val ordered = order.map { idx[it] }
+        val boxesPx = ordered.map { i ->
+            val b = units[i].bx
+            floatArrayOf((b[0] * scale).toFloat(), (b[1] * scale).toFloat(), (b[2] * scale).toFloat(), (b[3] * scale).toFloat())
+        }
+        val res = runCatching { mathRead(boxesPx) }.getOrNull() ?: return null
+        val sb = StringBuilder()
+        var anyMath = false
+        for (k in ordered.indices) {
+            val (text, conf) = res.getOrElse(k) { "" to 0f }
+            val piece = if ('$' in text && conf >= MATH_CONF) {
+                anyMath = true
+                toDisplayMath(text)
+            } else {
+                units[ordered[k]].text
+            }
+            if (piece.isBlank()) continue
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(piece)
+        }
+        return if (anyMath) sb.toString().trim().ifEmpty { null } else null
+    }
+
+    /** Collapse the inline `$…$` segments of a detokenized math string into one display equation. */
+    internal fun toDisplayMath(text: String): String {
+        val parts = ArrayList<String>()
+        var i = 0
+        while (i < text.length) {
+            if (text[i] == '$') {
+                val close = text.indexOf('$', i + 1)
+                if (close > i) {
+                    val inner = text.substring(i + 1, close).trim()
+                    if (inner.isNotEmpty()) parts.add(inner)
+                    i = close + 1
+                    continue
+                }
+            }
+            i++
+        }
+        return if (parts.isEmpty()) text.trim() else "$$" + parts.joinToString(" ") + "$$"
     }
 
     private fun renderRegion(r: Region, keepFurniture: Boolean): String? {

@@ -34,6 +34,7 @@ class HybridOcrEngine(
     enableMath: Boolean = true,
     keepFurniture: Boolean = false,
     enableLayout: Boolean = true,
+    indraFallback: Boolean = false,
 ) : PageOcrEngine {
 
     private val indra: IndraOcrEngine? =
@@ -64,6 +65,33 @@ class HybridOcrEngine(
         }
     }
     private val tableNet: TableNet? = tableNetInit.getOrNull()
+
+    // Phase 3: Indra math reader for Formula-class blocks (Hybrid / OCRia modes).
+    private val mathReader: MathReader? = runCatching {
+        if (enableMath && mode != EngineMode.INDRA_FULL && indraDir != null) {
+            MathReader.load(
+                OrtEnvironment.getEnvironment(), indraDir,
+                OrtSession.SessionOptions().apply {
+                    setIntraOpNumThreads(threads.coerceIn(1, 4)); setInterOpNumThreads(1)
+                    setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                },
+            )
+        } else null
+    }.getOrNull()
+
+    // Phase 3: optional Indra base recognizer fallback for low-confidence OCRia lines.
+    private val indraFallbackEnabled: Boolean = indraFallback
+    private val fallback: IndraRecFallback? = runCatching {
+        if (indraFallback && mode != EngineMode.INDRA_FULL && indraDir != null) {
+            IndraRecFallback.load(
+                OrtEnvironment.getEnvironment(), indraDir,
+                OrtSession.SessionOptions().apply {
+                    setIntraOpNumThreads(threads.coerceIn(1, 4)); setInterOpNumThreads(1)
+                    setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                },
+            )
+        } else null
+    }.getOrNull()
 
     init {
         val orientFile = indraDir?.let { File(it, "orient.onnx") }
@@ -196,10 +224,21 @@ class HybridOcrEngine(
         val reads = ocria!!.recognize(workRgb, orient = true)
         timings.putAll(reads.timingsMs.filterKeys { it != "total_ms" })
 
+        // Phase 3: optionally re-recognize low-confidence OCRia lines with the Indra base rec.
+        val fb = fallback
+        val lines = if (fb != null) {
+            val tFb0 = System.nanoTime()
+            val r = applyIndraFallback(reads.lines, workGray, fb)
+            timings["fallback_ms"] = (System.nanoTime() - tFb0) / 1_000_000L
+            r
+        } else {
+            reads.lines
+        }
+
         val tOrder0 = System.nanoTime()
         val wf = workGray.width.toFloat()
         val hf = workGray.height.toFloat()
-        val mapped = reads.lines.map { line ->
+        val mapped = lines.map { line ->
             var pts = line.quad
             if (skew != 0f) pts = Deskew.unrotateQuad(pts, skew, wf, hf)
             if (q != 0) pts = rotateQuadBack(pts, q, workGray.width, workGray.height)
@@ -221,11 +260,12 @@ class HybridOcrEngine(
         var blocks: List<OcrBlock> = emptyList()
         var layoutInfo = ""
         val net = tableNet
-        if (net != null && reads.lines.isNotEmpty()) {
+        if (net != null && lines.isNotEmpty()) {
             onStage?.invoke("Analyzing layout & tables…")
             val tLayout0 = System.nanoTime()
             val layoutRes = runCatching {
-                TableLayout.analyze(reads.lines, workGray, dpi, net, keepFurnitureFlag)
+                TableLayout.analyze(lines, workGray, dpi, net, keepFurnitureFlag,
+                    mathRead = mathReader?.let { mr -> { boxes: List<FloatArray> -> mr.read(workGray, boxes) } })
             }
             timings["layout_ms"] = (System.nanoTime() - tLayout0) / 1_000_000L
             layoutInfo = layoutRes.fold(
@@ -293,11 +333,38 @@ class HybridOcrEngine(
         return listOf(e[0], e[1], e[2], e[3])
     }
 
+    /** Re-recognize low-confidence OCRia lines with Indra; keep the better result. */
+    private fun applyIndraFallback(
+        lines: List<OcriaEngine.Line>,
+        gray: GrayImage,
+        fb: IndraRecFallback,
+    ): List<OcriaEngine.Line> {
+        val lowIdx = lines.indices.filter { lines[it].conf < FALLBACK_MIN && lines[it].text.isNotBlank() }
+        if (lowIdx.isEmpty()) return lines
+        val boxes = lowIdx.map { OcriaDetPost.extent(lines[it].quad) }
+        val res = runCatching { fb.recognize(gray, boxes) }.getOrNull() ?: return lines
+        val out = lines.toMutableList()
+        for (k in lowIdx.indices) {
+            val i = lowIdx[k]
+            val (text, conf) = res.getOrElse(k) { "" to 0f }
+            val old = lines[i]
+            if (text.isNotBlank() && conf >= FALLBACK_ACCEPT && conf > old.conf) {
+                out[i] = old.copy(text = text, conf = conf, words = emptyList())
+            }
+        }
+        return out
+    }
+
     override fun close() {
         ocria?.close()
         indra?.close()
         tableNet?.close()
+        mathReader?.close()
+        fallback?.close()
         orientSess?.close()
         orientOpts?.close()
     }
 }
+
+private const val FALLBACK_MIN = 0.6f
+private const val FALLBACK_ACCEPT = 0.5f

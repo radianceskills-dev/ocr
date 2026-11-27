@@ -1,5 +1,7 @@
 package com.rdskillslab.ocr.engine
 
+typealias Quad = Array<FloatArray>
+
 import kotlin.math.max
 import kotlin.math.roundToInt
 

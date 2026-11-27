@@ -73,7 +73,7 @@ class TableFeaturesTest {
             floatArrayOf(10f, 30f, 110f, 40f),
         )
         val pf = TableFeatures.pairRuleFeatures(boxes, rules)
-        assertEquals(4, pf.size)
+        assertEquals(8, pf.size) // flat [N,N,2]
         assertEquals(1f / 3f, pf[(0 * 2 + 1) * 2], 1e-5f)
         assertEquals(1f / 3f, pf[(1 * 2 + 0) * 2], 1e-5f)
         assertEquals(0f, pf[0], 1e-5f)
@@ -123,7 +123,9 @@ class TableFeaturesTest {
         val canvas = img.canvas()
         assertEquals(1024 * 1024, canvas.size)
         assertEquals(1f, canvas[0], 1e-5f) // black -> ink 1
-        assertEquals(0f, canvas[1024], 1e-5f) // outside page -> 0
+        assertEquals(1f, canvas[1024], 1e-5f) // (x=0,y=1) still inside page (top-left placement)
+        assertEquals(0f, canvas[100 * 1024], 1e-5f) // y=100 == h -> outside page
+        assertEquals(0f, canvas[200], 1e-5f) // x=200 > w=100 -> outside page
         val boxes = img.boxes(listOf(floatArrayOf(10f, 10f, 50f, 25f)))
         assertEquals(10f * 2f / 1024f, boxes[0], 1e-6f)
         val valid = img.valid()

@@ -142,7 +142,8 @@ class TableDecodeTest {
         assertTrue(TableDecode.isNumber("(67,658)"))
         assertTrue(TableDecode.isNumber("12%"))
         assertFalse(TableDecode.isNumber("abc"))
-        assertFalse(TableDecode.isNumber("1 2"))
+        assertTrue(TableDecode.isNumber("1 234")) // ref strips spaces like commas
+        assertFalse(TableDecode.isNumber("12 apples"))
         assertTrue(TableDecode.startsItem("1.2 something"))
         assertTrue(TableDecode.startsItem("(a) something"))
         assertTrue(TableDecode.startsItem("• something"))
@@ -171,7 +172,9 @@ class TableDecodeTest {
     @Test
     fun captionDetection() {
         assertTrue(TableDecode.isCaption("Table 3: results"))
-        assertTrue(TableDecode.isCaption("Fig. 2"))
+        assertTrue(TableDecode.isCaption("Figure 2"))
+        assertTrue(TableDecode.isCaption("fig.2")) // \b fails between '.' and ' ' (ref quirk)
+        assertFalse(TableDecode.isCaption("Fig. 2"))
         assertTrue(TableDecode.isCaption("Sources: annual report"))
         assertFalse(TableDecode.isCaption("Tablet computer"))
         assertFalse(TableDecode.isCaption("Notable events"))

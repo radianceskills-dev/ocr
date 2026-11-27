@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Optical viewfinder brackets (exact 16u stroke, 12u outer corner, 16u inner margin) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,68 A12,12 0 0,1 68,56 H104 V72 H72 V104 H56 Z M152,56 H188 A12,12 0 0,1 200,68 V104 H184 V72 H152 Z M200,152 V188 A12,12 0 0,1 188,200 H152 V184 H184 V152 Z M104,200 H68 A12,12 0 0,1 56,188 V152 H72 V184 H104 Z" />
+    <!-- Typeset heading pill (x 88..168, y 91..105, r=7) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M95,91 H161 A7,7 0 0,1 168,98 A7,7 0 0,1 161,105 H95 A7,7 0 0,1 88,98 A7,7 0 0,1 95,91 Z" />
+    <!-- Typeset body pill (x 88..146, y 121..135, r=7) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M95,121 H139 A7,7 0 0,1 146,128 A7,7 0 0,1 139,135 H95 A7,7 0 0,1 88,128 A7,7 0 0,1 95,121 Z" />
+    <!-- Optical amber scan beam (x 88..148, y 151..165, r=7) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M95,151 H141 A7,7 0 0,1 148,158 A7,7 0 0,1 141,165 H95 A7,7 0 0,1 88,158 A7,7 0 0,1 95,151 Z" />
+    <!-- Optical focal dot (cx=161, cy=158, r=7 -> x 154..168) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M154,158 A7,7 0 1,0 168,158 A7,7 0 1,0 154,158 Z" />
+</vector>

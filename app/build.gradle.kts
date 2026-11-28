@@ -26,9 +26,35 @@ android {
         noCompress += listOf("onnx")
     }
 
+    // Stable signing: when CI (or a local build) supplies the persistent keystore via Gradle
+    // properties, sign BOTH debug and release with it so every build is a clean upgrade and the
+    // Play Store upload key is consistent. Without the properties, fall back to the default
+    // debug key so ordinary local builds still work.
+    signingConfigs {
+        create("stable") {
+            val sf = providers.gradleProperty("ocrStoreFile").orNull
+            if (sf != null && file(sf).exists()) {
+                storeFile = file(sf)
+                storePassword = providers.gradleProperty("ocrStorePassword").orNull
+                keyAlias = providers.gradleProperty("ocrKeyAlias").orNull
+                keyPassword = providers.gradleProperty("ocrKeyPassword").orNull
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            val stable = signingConfigs.getByName("stable")
+            if (stable.storeFile != null) {
+                signingConfig = stable
+            }
+        }
         release {
             isMinifyEnabled = false
+            val stable = signingConfigs.getByName("stable")
+            if (stable.storeFile != null) {
+                signingConfig = stable
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

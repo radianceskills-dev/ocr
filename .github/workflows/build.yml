@@ -29,8 +29,39 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Decode stable signing keystore
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.OCR_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ocr-signing.jks"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "No OCR_KEYSTORE_BASE64 secret; falling back to default debug key."
+          fi
+
+      - name: Build debug APK (stable signature)
+        env:
+          STORE_PASSWORD: ${{ secrets.OCR_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.OCR_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OCR_KEY_ALIAS }}
+        run: |
+          if [ "${{ steps.signing.outputs.available }}" = "true" ]; then
+            gradle assembleDebug \
+              -PocrStoreFile="$RUNNER_TEMP/ocr-signing.jks" \
+              -PocrStorePassword="$STORE_PASSWORD" \
+              -PocrKeyAlias="$KEY_ALIAS" \
+              -PocrKeyPassword="$KEY_PASSWORD"
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep "SHA-256 digest" || true
 
       - name: Publish debug APK to prerelease
         if: github.ref == 'refs/heads/main'

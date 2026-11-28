@@ -169,7 +169,7 @@ class IndraOcrEngine(
         tsrSplit = if (tsrRel != null) opt("tsr_split.onnx") else null
         tsrRefine = if (tsrRel != null) opt("tsr_refine.onnx") else null
         tsrSpan = meta["tsr_rel_span"]?.jsonPrimitive?.content ?: "geo"
-        tsrNVocab = tsrRel?.metadata?.customMetadataMap?.get("n_vocab")?.toIntOrNull() ?: 0
+        tsrNVocab = tsrRel?.metadata?.customMetadata?.get("n_vocab")?.toIntOrNull() ?: 0
     }
 
     override suspend fun recognizeBitmap(
@@ -1027,7 +1027,7 @@ class IndraOcrEngine(
                 val prob = FloatArray(3 * vh * vw)
                 for (k in 0 until 3) for (r in 0 until vh) for (c in 0 until vw) {
                     val lv = buf.get((k * lh + r) * lw + c)
-                    prob[(k * vh + r) * vw + c] = (1.0 / (1.0 + exp(-lv.toDouble()))).toFloat()
+                    prob[(k * vh + r) * vw + c] = (1.0 / (1.0 + kotlin.math.exp(-lv.toDouble()))).toFloat()
                 }
                 return TableRel.SplitMaps(prob, vh, vw, s / TableRel.SPLIT_STRIDE, x0.toFloat(), y0.toFloat())
             }

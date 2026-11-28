@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="OCR — offline document OCR for Android">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#101b33"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#60a5fa"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#60a5fa" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="1150" cy="40" r="220" fill="url(#glow)"/>
+  <circle cx="90" cy="300" r="180" fill="url(#glow)"/>
+  <!-- document glyph -->
+  <g transform="translate(96,84)">
+    <rect x="0" y="0" width="120" height="152" rx="12" fill="none" stroke="url(#accent)" stroke-width="5"/>
+    <line x1="22" y1="38" x2="98" y2="38" stroke="#3b82f6" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+    <line x1="22" y1="64" x2="98" y2="64" stroke="#64748b" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+    <line x1="22" y1="90" x2="74" y2="90" stroke="#64748b" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+    <line x1="22" y1="116" x2="88" y2="116" stroke="#64748b" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+    <!-- scan line -->
+    <rect x="-10" y="70" width="140" height="4" rx="2" fill="url(#accent)" opacity="0.9"/>
+  </g>
+  <!-- arrow -->
+  <g transform="translate(250,150)">
+    <line x1="0" y1="0" x2="56" y2="0" stroke="url(#accent)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M56 -12 L74 0 L56 12" fill="none" stroke="url(#accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- markdown glyph -->
+  <g transform="translate(352,116)">
+    <rect x="0" y="0" width="150" height="88" rx="12" fill="none" stroke="url(#accent)" stroke-width="5"/>
+    <text x="75" y="58" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="40" font-weight="700" fill="#e2e8f0" text-anchor="middle">M↓</text>
+  </g>
+  <!-- wordmark -->
+  <text x="560" y="150" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="96" font-weight="800" fill="#f8fafc" letter-spacing="2">OCR</text>
+  <rect x="562" y="172" width="120" height="6" rx="3" fill="url(#accent)"/>
+  <text x="560" y="216" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#94a3b8">Offline document OCR for Android</text>
+  <text x="560" y="256" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" fill="#64748b">PDFs &amp; photos → clean Markdown · 95 languages · tables · math · 100% on-device</text>
+</svg>

@@ -63,6 +63,38 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep "SHA-256 digest" || true
 
+      - name: Build release APK (stable signature)
+        if: github.ref == 'refs/heads/main'
+        env:
+          STORE_PASSWORD: ${{ secrets.OCR_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.OCR_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OCR_KEY_ALIAS }}
+        run: |
+          if [ "${{ steps.signing.outputs.available }}" = "true" ]; then
+            gradle assembleRelease \
+              -PocrStoreFile="$RUNNER_TEMP/ocr-signing.jks" \
+              -PocrStorePassword="$STORE_PASSWORD" \
+              -PocrKeyAlias="$KEY_ALIAS" \
+              -PocrKeyPassword="$KEY_PASSWORD"
+          else
+            gradle assembleRelease
+          fi
+
+      - name: Publish release APK (OCR-vX.Y.Z.apk)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          SRC=app/build/outputs/apk/release/app-release.apk
+          DEST="OCR-v${VERSION}.apk"
+          cp "$SRC" "$DEST"
+          gh release create "v${VERSION}" "$DEST" \
+            --title "OCR v${VERSION}" \
+            --notes "Signed release APK (arm64, Android 8.0+). Install directly; updates install cleanly over previous versions." \
+            --latest \
+            || gh release upload "v${VERSION}" "$DEST" --clobber
+
       - name: Publish debug APK to prerelease
         if: github.ref == 'refs/heads/main'
         env:

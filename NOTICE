@@ -1,0 +1,23 @@
+OCR — offline document OCR for Android
+Copyright 2026 RDSkills Lab
+
+This product includes software developed by RDSkills Lab (https://github.com/radianceskills-dev).
+
+Bundled model weights
+---------------------
+This repository and the distributed APK bundle the Indra OCR v1.2.0 ONNX model
+weights from Datalab (https://huggingface.co/datalab-to/indra-ocr, tag v1.2.0).
+Those weights are NOT covered by the Apache-2.0 license of the application
+source code. They are licensed under Datalab's Modified OpenRAIL-M license,
+reproduced in full in the MODEL-LICENSE file. Under that license the weights
+are free for research, personal use, and organizations under $5M annual
+revenue/funding, and may not be used to compete with Datalab's products or
+services. Use restrictions in Attachment A of MODEL-LICENSE apply to all
+redistributions and must be passed downstream.
+
+Third-party components
+----------------------
+- ONNX Runtime (https://onnxruntime.ai) — MIT License
+- Indra OCR reference code (https://github.com/datalab-to/indra) — Apache-2.0
+- AndroidX / Jetpack Compose — Apache-2.0
+- Kotlin & kotlinx.serialization — Apache-2.0

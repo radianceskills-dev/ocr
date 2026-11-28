@@ -59,6 +59,7 @@ data class OcrPageResult(
 private data class RecToken(
     val idOrChar: Any, // Int (vocab id) or String (char/math)
     val x: Float,
+    val text: String = "",
 )
 
 private data class LineRec(
@@ -72,6 +73,7 @@ class IndraOcrEngine(
     threads: Int = 4,
     enableMath: Boolean = true,
     private val keepFurniture: Boolean = false,
+    private val scriptOverride: String? = null,
 ) : PageOcrEngine {
 
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -96,6 +98,11 @@ class IndraOcrEngine(
     private val hwHeight: Int
     private val hwWindow: Int
     private val hwRouteMin: Float
+    private val tsrRel: OrtSession?
+    private val tsrSplit: OrtSession?
+    private val tsrRefine: OrtSession?
+    private val tsrSpan: String
+    private val tsrNVocab: Int
 
     private val vocab: Vocab
     private val longSide: Int
@@ -158,6 +165,11 @@ class IndraOcrEngine(
         hwHeight = meta["rec_hw_height"]?.jsonPrimitive?.intOrNull ?: height
         hwWindow = meta["rec_hw_window"]?.jsonPrimitive?.intOrNull ?: window
         hwRouteMin = meta["hw_route_min"]?.jsonPrimitive?.floatOrNull ?: 0.5f
+        tsrRel = opt("tsr_rel.onnx")
+        tsrSplit = if (tsrRel != null) opt("tsr_split.onnx") else null
+        tsrRefine = if (tsrRel != null) opt("tsr_refine.onnx") else null
+        tsrSpan = meta["tsr_rel_span"]?.jsonPrimitive?.content ?: "geo"
+        tsrNVocab = tsrRel?.metadata?.customMetadataMap?.get("n_vocab")?.toIntOrNull() ?: 0
     }
 
     override suspend fun recognizeBitmap(
@@ -395,6 +407,12 @@ class IndraOcrEngine(
 
         val out = MutableList(crops.size) { LineRec("", 0.0f, emptyList()) }
         val recGroupsBuilt: List<Triple<OrtSession, Vocab, Pair<List<Int>, Boolean>>> = when {
+            scriptOverride != null && scriptOverride != "auto" -> {
+                val all = boxes.indices.toList()
+                val g = groups[scriptOverride]
+                if (g != null) listOf(Triple(g.first, g.second, all to true))
+                else listOf(Triple(rec, vocab, all to false))
+            }
             vertical && "cjk" in groups -> {
                 val (s, v) = groups["cjk"]!!
                 listOf(Triple(s, v, boxes.indices.toList() to true))
@@ -525,7 +543,8 @@ class IndraOcrEngine(
                                 val toks = keptIds.indices.map { ti ->
                                     val xPos = ix0 + (keptSteps[ti] + 0.5f) * stride * f
                                     val tokVal: Any = if (asChars) vcb.chars[keptIds[ti] - 1] else keptIds[ti]
-                                    RecToken(tokVal, xPos)
+                                    val tokText = if (asChars) tokVal as String else vcb.chars.getOrElse(keptIds[ti] - 1) { "" }
+                                    RecToken(tokVal, xPos, tokText)
                                 }
                                 out[j] = if (conf >= MIN_CONF) {
                                     LineRec(vcb.decode(keptIds), conf, toks)
@@ -551,7 +570,7 @@ class IndraOcrEngine(
                     val (text, conf) = mathRes[mi]
                     if ('$' in text && conf >= MathReader.MATH_MIN_CONF) {
                         val xc = 0.5f * (boxes[j][0] + boxes[j][2])
-                        out[j] = LineRec(text, 1.0f, listOf(RecToken(text, xc)))
+                        out[j] = LineRec(text, 1.0f, listOf(RecToken(text, xc, text)))
                     }
                 }
             }
@@ -941,6 +960,9 @@ class IndraOcrEngine(
                 splitLine(cleanBoxes[i], cleanRec[i].tokens, CELL_GAP).map { (bx, tx, _) -> geo(bx) to tx }
             }
             val pics = if (!vertical && pictures.isNotEmpty()) pictures.map(::geo) else null
+            val tableOverrides = if (!vertical) {
+                runCatching { nativeTables(gray, cleanBoxes, cleanRec, finalOrder, cls, same, cleanBoxes.size, numCls, pageRtl) }.getOrDefault(emptyMap())
+            } else emptyMap()
             LayoutPost.pageMarkdown(
                 boxes = cleanBoxes.map(::geo),
                 texts = texts,
@@ -952,6 +974,7 @@ class IndraOcrEngine(
                 keepFurniture = keepFurniture,
                 cells = cells,
                 pictures = pics,
+                tableOverrides = tableOverrides,
             )
         } else {
             ocrLines.joinToString("\n") { it.text }
@@ -972,6 +995,158 @@ class IndraOcrEngine(
         )
     }
 
+    /** tsr_split.onnx separator maps for a table crop: (prob[3,vh,vw], mapPxPerPagePx, origin). */
+    private fun splitMaps(gray: GrayImage, bbox: FloatArray, lineH: Float): TableRel.SplitMaps? {
+        val ts = tsrSplit ?: return null
+        val H = gray.height; val W = gray.width
+        val m = 1.5f * lineH
+        val x0 = max((bbox[0] - m).toInt(), 0); val y0 = max((bbox[1] - m).toInt(), 0)
+        val x1 = min(ceil((bbox[2] + m).toDouble()).toInt(), W); val y1 = min(ceil((bbox[3] + m).toDouble()).toInt(), H)
+        if (x1 <= x0 || y1 <= y0) return null
+        val cw = x1 - x0; val ch = y1 - y0
+        val cropPx = ByteArray(cw * ch)
+        for (y in 0 until ch) System.arraycopy(gray.pixels, (y0 + y) * W + x0, cropPx, y * cw, cw)
+        val crop = GrayImage(cw, ch, cropPx)
+        var s = TableRel.SPLIT_TEXT_PX / max(lineH, 1f)
+        if (max(ch, cw) * s > TableRel.SPLIT_MAX_SIDE) s = TableRel.SPLIT_MAX_SIDE.toFloat() / max(ch, cw)
+        val nh = max(1, (ch * s).roundToInt()); val nw = max(1, (cw * s).roundToInt())
+        if (min(nh, nw) < 16) return null
+        val small = ImageOps.resize(crop, nw, nh, forceBilinear = s >= 1f)
+        val ph = ((nh + TableRel.SPLIT_PAD_TO - 1) / TableRel.SPLIT_PAD_TO) * TableRel.SPLIT_PAD_TO
+        val pw = ((nw + TableRel.SPLIT_PAD_TO - 1) / TableRel.SPLIT_PAD_TO) * TableRel.SPLIT_PAD_TO
+        val x = FloatArray(ph * pw)
+        for (y in 0 until nh) for (xx in 0 until nw) x[y * pw + xx] = 1f - (small.pixels[y * nw + xx].toInt() and 0xFF) / 255f
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(x), longArrayOf(1, 1, ph.toLong(), pw.toLong())).use { xt ->
+            ts.run(mapOf("x" to xt)).use { res ->
+                val logits = (res[0] as OnnxTensor)
+                val shape = logits.info.shape // [1,3,ph,pw]
+                val lh = shape[2].toInt(); val lw = shape[3].toInt()
+                val buf = logits.floatBuffer
+                val vh = (nh + TableRel.SPLIT_STRIDE - 1) / TableRel.SPLIT_STRIDE
+                val vw = (nw + TableRel.SPLIT_STRIDE - 1) / TableRel.SPLIT_STRIDE
+                val prob = FloatArray(3 * vh * vw)
+                for (k in 0 until 3) for (r in 0 until vh) for (c in 0 until vw) {
+                    val lv = buf.get((k * lh + r) * lw + c)
+                    prob[(k * vh + r) * vw + c] = (1.0 / (1.0 + exp(-lv.toDouble()))).toFloat()
+                }
+                return TableRel.SplitMaps(prob, vh, vw, s / TableRel.SPLIT_STRIDE, x0.toFloat(), y0.toFloat())
+            }
+        }
+    }
+
+    private fun flipGray(gray: GrayImage): GrayImage {
+        val out = ByteArray(gray.pixels.size)
+        val W = gray.width
+        for (y in 0 until gray.height) for (x in 0 until W)
+            out[y * W + x] = gray.pixels[y * W + (W - 1 - x)]
+        return GrayImage(W, gray.height, out)
+    }
+
+    /** Native table HTML from tsr_rel (+split/refine) for one block's lines [(image box, tokens)]. */
+    private fun readTable(gray: GrayImage, lines: List<Pair<FloatArray, List<TableRel.Tok>>>, mirror: Boolean): String? {
+        val rel = tsrRel ?: return null
+        var words = TableRel.wordsOf(lines)
+        if (words.size < 2) return null
+        var g = gray
+        if (mirror) {
+            val W = gray.width.toFloat()
+            g = flipGray(gray)
+            for (w in words) {
+                val x0 = w.box[0]; val x1 = w.box[2]
+                w.box[0] = W - x1; w.box[2] = W - x0
+            }
+            words = words.sortedWith(compareBy({ it.line }, { it.box[0] }))
+            val byLine = HashMap<Int, MutableList<TableRel.TWord>>()
+            for (w in words) byLine.getOrPut(w.line) { ArrayList() }.add(w)
+            for (ws in byLine.values) for ((k, w) in ws.withIndex()) { w.pos = k; w.n = ws.size }
+        }
+        val boxes = Array(words.size) { words[it].box }
+        val bbox = floatArrayOf(boxes.minOf { it[0] }, boxes.minOf { it[1] }, boxes.maxOf { it[2] }, boxes.maxOf { it[3] })
+        var feat = TableRel.wordFeatures(words, g, bbox)
+        val nf = (rel.inputInfo["feat"]?.info as? ai.onnxruntime.TensorInfo)?.shape?.lastOrNull()?.toInt() ?: feat[0].size
+        if (nf > TableRel.N_FEAT_BASE) {
+            val lineH = TableRel.medianPublic(FloatArray(boxes.size) { boxes[it][3] - boxes[it][1] })
+            val maps = splitMaps(g, bbox, lineH)
+            val sf = TableRel.splitFeatures(boxes, maps)
+            feat = Array(feat.size) { i -> feat[i] + sf[i] }
+        }
+        if (nf < feat[0].size) feat = Array(feat.size) { i -> feat[i].copyOf(nf) }
+        val n = words.size
+        val featFlat = FloatArray(n * nf)
+        for (i in 0 until n) System.arraycopy(feat[i], 0, featFlat, i * nf, nf)
+        val normBox = TableRel.normBoxes(boxes)
+        val boxFlat = FloatArray(n * 4)
+        for (i in 0 until n) System.arraycopy(normBox[i], 0, boxFlat, i * 4, 4)
+        val tensors = ArrayList<OnnxTensor>()
+        try {
+            val ft = OnnxTensor.createTensor(env, FloatBuffer.wrap(featFlat), longArrayOf(1, n.toLong(), nf.toLong())); tensors.add(ft)
+            val bt = OnnxTensor.createTensor(env, FloatBuffer.wrap(boxFlat), longArrayOf(1, n.toLong(), 4)); tensors.add(bt)
+            val feed = HashMap<String, OnnxTensor>()
+            feed["feat"] = ft; feed["box"] = bt
+            if (tsrNVocab > 0) {
+                val wid = TableRel.wordIds(words.map { it.text }, tsrNVocab)
+                val wt = OnnxTensor.createTensor(env, java.nio.LongBuffer.wrap(wid), longArrayOf(1, n.toLong())); tensors.add(wt)
+                feed["wid"] = wt
+            }
+            rel.run(feed).use { res ->
+                val pairT = res[0] as OnnxTensor
+                val pairShape = pairT.info.shape // [1,3,n,n]
+                val pair = FloatArray(3 * n * n); pairT.floatBuffer.get(pair)
+                val tagT = res[1] as OnnxTensor
+                var tags = FloatArray(n * 2); tagT.floatBuffer.get(tags)
+                val refine = tsrRefine
+                if (refine != null) {
+                    val tfeat = TableRel.refineTextFeatures(words.map { it.text })
+                    val tfeatFlat = FloatArray(n * 13)
+                    for (i in 0 until n) System.arraycopy(tfeat[i], 0, tfeatFlat, i * 13, 13)
+                    val rt = ArrayList<OnnxTensor>()
+                    try {
+                        val pt = OnnxTensor.createTensor(env, FloatBuffer.wrap(pair), longArrayOf(1, 3, n.toLong(), n.toLong())); rt.add(pt)
+                        val tt = OnnxTensor.createTensor(env, FloatBuffer.wrap(tags), longArrayOf(1, n.toLong(), 2)); rt.add(tt)
+                        val rbt = OnnxTensor.createTensor(env, FloatBuffer.wrap(boxFlat), longArrayOf(1, n.toLong(), 4)); rt.add(rbt)
+                        val rft = OnnxTensor.createTensor(env, FloatBuffer.wrap(featFlat), longArrayOf(1, n.toLong(), nf.toLong())); rt.add(rft)
+                        val tft = OnnxTensor.createTensor(env, FloatBuffer.wrap(tfeatFlat), longArrayOf(1, n.toLong(), 13)); rt.add(tft)
+                        refine.run(mapOf("pair" to pt, "tag" to tt, "box" to rbt, "feat" to rft, "tfeat" to tft), setOf("tag_out")).use { rres ->
+                            val ot = rres["tag_out"].get() as OnnxTensor
+                            tags = FloatArray(n * 2); ot.floatBuffer.get(tags)
+                        }
+                    } finally { rt.forEach { it.close() } }
+                }
+                val struct = TableRel.decode(pair, tags, boxes, tsrSpan, words.map { it.text }) ?: return null
+                return TableRel.tableHtml(struct, words)
+            }
+        } finally { tensors.forEach { it.close() } }
+    }
+
+    /** Native HTML overrides keyed by block min-index, for blocks the layout classes as Table. */
+    private fun nativeTables(
+        gray: GrayImage,
+        cleanBoxes: List<FloatArray>,
+        cleanRec: List<LineRec>,
+        order: IntArray,
+        cls: FloatArray,
+        same: FloatArray,
+        n: Int,
+        numCls: Int,
+        mirror: Boolean,
+    ): Map<Int, String> {
+        if (tsrRel == null || n < 2) return emptyMap()
+        val tableId = OrderPost.BLOCK_CLASSES.indexOf("Table")
+        if (tableId < 0) return emptyMap()
+        val out = HashMap<Int, String>()
+        for (blk in LayoutPost.splitBlocks(order, same, n)) {
+            if (blk.size < 2) continue
+            val sums = FloatArray(numCls)
+            for (i in blk) for (c in 0 until numCls) sums[c] += cls[i * numCls + c]
+            val clsId = sums.indices.maxByOrNull { sums[it] } ?: 0
+            if (clsId != tableId) continue
+            val lines = blk.map { i -> cleanBoxes[i] to cleanRec[i].tokens.map { TableRel.Tok(it.text, it.x) } }
+            val html = runCatching { readTable(gray, lines, mirror) }.getOrNull() ?: continue
+            out[blk.min()] = html
+        }
+        return out
+    }
+
     override fun close() {
         det.close()
         rec.close()
@@ -982,6 +1157,9 @@ class IndraOcrEngine(
         mathReader?.close()
         recHw?.close()
         hwCls?.close()
+        tsrRel?.close()
+        tsrSplit?.close()
+        tsrRefine?.close()
         opts.close()
     }
 

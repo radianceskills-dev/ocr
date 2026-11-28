@@ -238,6 +238,7 @@ object LayoutPost {
         keepFurniture: Boolean = false,
         cells: Map<Int, List<Pair<FloatArray, String>>>? = null,
         pictures: List<FloatArray>? = null,
+        tableOverrides: Map<Int, String> = emptyMap(),
     ): String {
         val parts = ArrayList<String>()
         val partBoxes = ArrayList<FloatArray>()
@@ -258,6 +259,10 @@ object LayoutPost {
             } else if (clsId == SECTION) {
                 parts.add("## " + joinLines(textsB))
             } else if (clsId == TABLE && blk.size > 1) {
+                val override = tableOverrides[blk.min()]
+                if (override != null) {
+                    parts.add(override)
+                } else {
                 val cb = ArrayList<FloatArray>()
                 val ct = ArrayList<String>()
                 for (i in blk) {
@@ -273,6 +278,7 @@ object LayoutPost {
                     }
                 }
                 parts.add(tableHtml(cb, ct))
+                }
             } else if (clsId == LIST) {
                 val items = ArrayList<MutableList<String>>()
                 for (t in textsB) {

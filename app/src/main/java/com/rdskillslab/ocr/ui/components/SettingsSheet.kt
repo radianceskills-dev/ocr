@@ -75,6 +75,7 @@ fun SettingsSheet(
     downloadState: ModelDownloadState,
     autoOrient: Boolean,
     keepFurniture: Boolean,
+    scriptOverride: String,
     enableMath: Boolean,
     pdfDpi: Int,
     threads: Int,
@@ -82,6 +83,7 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
     onAutoOrientChange: (Boolean) -> Unit,
     onKeepFurnitureChange: (Boolean) -> Unit,
+    onScriptOverrideChange: (String) -> Unit,
     onEnableMathChange: (Boolean) -> Unit,
     onPdfDpiChange: (Int) -> Unit,
     onThreadsChange: (Int) -> Unit,
@@ -174,6 +176,29 @@ fun SettingsSheet(
                 checked = keepFurniture,
                 onCheckedChange = onKeepFurnitureChange,
             )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Script / language",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Force a recognizer when auto-detection struggles (e.g. handwriting). Auto suits most pages.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val opts = listOf("auto" to "Auto", "latin" to "Latin", "world" to "World", "cjk" to "CJK", "rtl" to "RTL")
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    opts.forEachIndexed { idx, (id, label) ->
+                        SegmentedButton(
+                            selected = scriptOverride == id,
+                            onClick = { onScriptOverrideChange(id) },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = opts.size),
+                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                        )
+                    }
+                }
+            }
             if (mathReady) {
                 SettingSwitchRow(
                     title = "Math LaTeX recognition",
@@ -224,7 +249,7 @@ fun SettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-                text = "OCR v1.4.0 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.5.0 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

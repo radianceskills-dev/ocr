@@ -48,6 +48,7 @@ data class MainUiState(
     // Engine & layout preferences
     val autoOrient: Boolean = true,
     val keepFurniture: Boolean = false,
+    val scriptOverride: String = "auto",
     val enableMath: Boolean = true,
     val pdfDpi: Int = 200,
     val threads: Int = 4,
@@ -87,6 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             engineMode = EngineMode.fromId(prefs.getString(KEY_ENGINE_MODE, null)),
             autoOrient = prefs.getBoolean(KEY_AUTO_ORIENT, true),
             keepFurniture = prefs.getBoolean(KEY_KEEP_FURNITURE, false),
+            scriptOverride = prefs.getString(KEY_SCRIPT_OVERRIDE, "auto") ?: "auto",
             enableMath = prefs.getBoolean(KEY_ENABLE_MATH, true),
             pdfDpi = prefs.getInt(KEY_PDF_DPI, 200),
             threads = prefs.getInt(KEY_THREADS, 4),
@@ -154,6 +156,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setKeepFurniture(value: Boolean) {
         prefs.edit().putBoolean(KEY_KEEP_FURNITURE, value).apply()
         _uiState.update { it.copy(keepFurniture = value) }
+    }
+
+    fun setScriptOverride(value: String) {
+        prefs.edit().putString(KEY_SCRIPT_OVERRIDE, value).apply()
+        _uiState.update { it.copy(scriptOverride = value) }
     }
 
     fun setEnableMath(value: Boolean) {
@@ -484,7 +491,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun getOrCreateEngine(st: MainUiState): PageOcrEngine = withContext(Dispatchers.IO) {
         val enableMath = st.mathReady && st.enableMath
-        val key = "${st.threads}|$enableMath|${st.keepFurniture}|${st.coreReady}|${st.multilingualReady}|${st.mathReady}"
+        val key = "${st.threads}|$enableMath|${st.keepFurniture}|${st.scriptOverride}|${st.coreReady}|${st.multilingualReady}|${st.mathReady}"
         val cur = engine
         if (cur != null && engineConfigKey == key) {
             return@withContext cur
@@ -495,6 +502,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             threads = st.threads,
             enableMath = enableMath,
             keepFurniture = st.keepFurniture,
+            scriptOverride = st.scriptOverride.takeIf { it != "auto" },
         )
         engine = created
         engineConfigKey = key
@@ -536,6 +544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_ENGINE_MODE = "engine_mode"
         private const val KEY_AUTO_ORIENT = "auto_orient"
         private const val KEY_KEEP_FURNITURE = "keep_furniture"
+        private const val KEY_SCRIPT_OVERRIDE = "script_override"
         private const val KEY_ENABLE_MATH = "enable_math"
         private const val KEY_PDF_DPI = "pdf_dpi"
         private const val KEY_THREADS = "threads"

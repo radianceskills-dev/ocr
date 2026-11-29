@@ -73,13 +73,13 @@ data class MainUiState(
     val results: List<OcrPageResult> = emptyList(),
     val statusMessage: String? = null,
     val error: String? = null,
+
+    /** Whether the user has accepted the EULA (incl. model use restrictions). */
+    val termsAccepted: Boolean = false,
 ) {
     /** Whether the installed packs satisfy the selected engine mode. */
     val setupComplete: Boolean
         get() = coreReady
-
-    /** Whether the user has accepted the EULA (incl. model use restrictions). */
-    val termsAccepted: Boolean = false
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {

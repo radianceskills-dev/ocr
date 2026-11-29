@@ -106,6 +106,21 @@ See [`NOTICE`](NOTICE) for attribution and details.
 > You may use, modify, and redistribute the app code under Apache-2.0. Redistribution of the
 > model weights (including in built APKs) is governed by `MODEL-LICENSE`.
 
+**Datalab permission & in-app compliance.** Bundling the Indra OCR v1.2.0 weights in this
+offline consumer app is covered by **written permission from Datalab dated 2026-11-29**
+(v1.2.0 only; no OCR API/SDK/server/service is offered to third parties). As required by
+that permission, the app itself:
+
+- includes the **full model licence text** in *Settings → About & Licenses*;
+- incorporates the **Attachment A use restrictions** into its **Terms of Use (EULA)** as an
+  enforceable provision, with **first-launch acceptance**;
+- shows a visible **“Powered by Datalab”** credit linking to [datalab.to](https://www.datalab.to);
+- states that the weights are bundled **unmodified** (no quantisation or conversion).
+
+Your OCR output belongs to you and is not marked. Free use requires your organization to be
+under **$5M in both prior-year gross revenue and total equity/debt funding** (personal use
+and research excepted); see Attachment A in [`MODEL-LICENSE`](MODEL-LICENSE).
+
 ## 🙏 Acknowledgements
 
 - [**Datalab**](https://www.datalab.to) — the excellent [Indra OCR](https://github.com/datalab-to/indra) models.

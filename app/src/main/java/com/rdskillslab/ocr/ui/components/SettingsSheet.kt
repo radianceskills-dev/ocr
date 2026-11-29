@@ -87,6 +87,7 @@ fun SettingsSheet(
     onEnableMathChange: (Boolean) -> Unit,
     onPdfDpiChange: (Int) -> Unit,
     onThreadsChange: (Int) -> Unit,
+    onAboutClick: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -248,16 +249,23 @@ fun SettingsSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+            OutlinedButton(
+                onClick = onAboutClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("About & Licenses")
+            }
             Text(
-                text = "OCR v1.5.0 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
+                text = "OCR v1.5.1 • Datalab Indra v1.2.0 (100% offline) • ONNX Runtime 1.21.0 (on-device CPU)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "OCRia-nano-1 weights © LlamaIndex, licensed under an Open RAIL-M-based license (personal use permitted; use restrictions apply). Indra weights © Datalab. All weights are bundled in this app and run entirely on-device.",
+                text = "Indra OCR v1.2.0 weights © Datalab, bundled unmodified and licensed under Datalab's Modified OpenRAIL-M licence. The Attachment A use restrictions apply and form part of this app's Terms of Use (EULA). All processing runs entirely on-device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            PoweredByDatalab()
         }
     }
 }

@@ -1,0 +1,37 @@
+OCR — END USER LICENSE AGREEMENT (EULA)
+
+This End User License Agreement is a binding agreement between you and RDSkills Lab governing your use of the OCR application ("the App"). By tapping "I Agree" you accept these terms. If you do not accept them, do not use the App.
+
+1. APPLICATION SOFTWARE
+The App's source code is Copyright 2026 RDSkills Lab and licensed under the Apache License, Version 2.0 (full text available under About & Licenses).
+
+2. BUNDLED MODEL
+The App bundles the Indra OCR v1.2.0 ONNX model weights, Copyright Datalab (https://www.datalab.to), obtained from https://huggingface.co/datalab-to/indra-ocr (tag v1.2.0). The weights are bundled UNMODIFIED — they have not been quantised, converted, fine-tuned or otherwise altered. The weights are NOT covered by the Apache-2.0 license; they are licensed under Datalab's Modified OpenRAIL-M license, reproduced in full under About & Licenses ("Model license"). Bundling and use in this App are covered by written permission from Datalab dated 2026-11-29.
+
+3. MODEL USE RESTRICTIONS — ENFORCEABLE PROVISION
+Your use of the model, its derivatives and the App is subject to the use restrictions in Attachment A of the Datalab Modified OpenRAIL-M license (sections 4(a) and 5 of that license). These restrictions are incorporated into this EULA as an enforceable provision and apply to you as a user of the model. You agree not to use the model, derivatives of the model, or the App in any of the ways listed below. You must also require any user you allow to use the model through the App to comply with these restrictions.
+
+ Attachment A
+USE RESTRICTIONS
+As conditions to the Licenses set forth in this Agreement, You agree not to use, reproduce, modify, create or Distribute the Model, Derivatives of the Model, or Output (collectively, “Use”)  in any of the following ways:
+1. Legal: 
+(a) In any way that violates any applicable national, federal, state, local or international law or regulation; or
+(b) to directly or indirectly infringe or misappropriate any third party intellectual property rights (including those of Licensor or any Contributor)
+2. Commercial:
+(a) for any purpose if You (your employer, or the entity you are affiliated with) generated more than five million US Dollars ($5,000,000) in gross revenue in the prior year, except where Your Use is limited to personal use or research purposes; 
+(b) for any purpose if You (your employer, or the entity you are affiliated with) has raised more than five million US dollars ($5,000,000) in total equity or debt funding from any source, except where Your Use is limited to personal use or research purposes; or
+(c)  for any purpose if You (your employer, or the entity you are affiliated with) provides or otherwise makes available any product or service that competes with any product or service offered by or made available by Licensor or any of its affiliates.
+
+4. YOUR OUTPUT
+Text and documents you produce with the App (OCR output) belong to you. RDSkills Lab and Datalab claim no rights over your output, and output is not marked or watermarked. You are responsible for your use of output, including compliance with the restrictions above where they apply to output.
+
+5. OFFLINE OPERATION & PRIVACY
+All OCR processing happens on your device. The App does not upload your documents or output anywhere.
+
+6. NO WARRANTY
+The App and the model are provided "AS IS", without warranty of any kind, to the maximum extent permitted by law. See the Apache-2.0 license and the model license for the full disclaimers.
+
+7. CHANGES TO SCOPE
+This App is a consumer application for use on your own device. It does not offer any OCR/parsing/extraction API, SDK, server mode or service to other developers or businesses.
+
+Full model license: About & Licenses → Model license, or the MODEL-LICENSE file in the source repository (https://github.com/radianceskills-dev/ocr).

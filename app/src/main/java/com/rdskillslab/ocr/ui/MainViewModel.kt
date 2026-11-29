@@ -77,6 +77,9 @@ data class MainUiState(
     /** Whether the installed packs satisfy the selected engine mode. */
     val setupComplete: Boolean
         get() = coreReady
+
+    /** Whether the user has accepted the EULA (incl. model use restrictions). */
+    val termsAccepted: Boolean = false
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -92,6 +95,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             enableMath = prefs.getBoolean(KEY_ENABLE_MATH, true),
             pdfDpi = prefs.getInt(KEY_PDF_DPI, 200),
             threads = prefs.getInt(KEY_THREADS, 4),
+            termsAccepted = prefs.getBoolean(KEY_TERMS_ACCEPTED, false),
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -176,6 +180,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setThreads(threads: Int) {
         prefs.edit().putInt(KEY_THREADS, threads).apply()
         _uiState.update { it.copy(threads = threads) }
+    }
+
+    /** Records first-launch acceptance of the EULA (incl. Attachment A restrictions). */
+    fun acceptTerms() {
+        prefs.edit().putBoolean(KEY_TERMS_ACCEPTED, true).apply()
+        _uiState.update { it.copy(termsAccepted = true) }
     }
 
     fun onFileSelected(uri: Uri) {
@@ -548,5 +558,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_ENABLE_MATH = "enable_math"
         private const val KEY_PDF_DPI = "pdf_dpi"
         private const val KEY_THREADS = "threads"
+        private const val KEY_TERMS_ACCEPTED = "terms_accepted_v1"
     }
 }

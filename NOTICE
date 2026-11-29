@@ -15,6 +15,19 @@ revenue/funding, and may not be used to compete with Datalab's products or
 services. Use restrictions in Attachment A of MODEL-LICENSE apply to all
 redistributions and must be passed downstream.
 
+The weights are bundled UNMODIFIED (no quantisation, conversion or
+fine-tuning). Bundling and distribution in this consumer app are covered by
+written permission from Datalab (support@datalab.to) dated 2026-11-29, granted
+for Indra OCR v1.2.0 only, conditioned on: (1) the full model licence text
+being included in the app's third-party notices (Settings → About & Licenses),
+(2) the Attachment A use restrictions being incorporated into the app's
+Terms of Use / EULA as an enforceable provision with first-launch acceptance,
+(3) a visible "Powered by Datalab" credit linking https://www.datalab.to, and
+(4) a clear note that the model files are unmodified. All four conditions are
+implemented in the app. No OCR/parsing/extraction API, SDK, server mode or
+service is offered to other developers or businesses; Datalab must be
+contacted before any such change.
+
 Third-party components
 ----------------------
 - ONNX Runtime (https://onnxruntime.ai) — MIT License

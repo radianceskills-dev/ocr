@@ -112,10 +112,12 @@ import com.rdskillslab.ocr.theme.IndraTabularStyle
 import com.rdskillslab.ocr.theme.IndraTheme
 import com.rdskillslab.ocr.ui.components.ExportSheet
 import com.rdskillslab.ocr.ui.components.IndraLogoMark
+import com.rdskillslab.ocr.ui.components.AboutSheet
 import com.rdskillslab.ocr.ui.components.ModelSetupScreen
 import com.rdskillslab.ocr.ui.components.PageOverlayInspector
 import com.rdskillslab.ocr.ui.components.RichDocumentView
 import com.rdskillslab.ocr.ui.components.SettingsSheet
+import com.rdskillslab.ocr.ui.components.TermsDialog
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -169,6 +171,7 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
 
     var showSettings by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     var pendingSaveFormat by remember { mutableStateOf<ExportFormat?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var activePageFilterIdx by remember(state.results) {
@@ -488,6 +491,23 @@ fun IndraOcrApp(vm: MainViewModel = viewModel()) {
             onEnableMathChange = vm::setEnableMath,
             onPdfDpiChange = vm::setPdfDpi,
             onThreadsChange = vm::setThreads,
+            onAboutClick = {
+                showSettings = false
+                showAbout = true
+            },
+        )
+    }
+
+    if (showAbout) {
+        AboutSheet(onDismiss = { showAbout = false })
+    }
+
+    // First-launch EULA gate: incorporates the Datalab model's Attachment A
+    // use restrictions as an enforceable provision. Blocks use until accepted.
+    if (!state.termsAccepted) {
+        TermsDialog(
+            onAccept = vm::acceptTerms,
+            onDecline = { (context as? android.app.Activity)?.finish() },
         )
     }
 
